@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Keyweft: configuration intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f8,#0c0e10);--s1:light-dark(#fff,#13161a);--s2:light-dark(#eceef0,#1a1e23);--bd:light-dark(#d5d9dd,#262b31);--tx:light-dark(#15191d,#e6e9ec);--mu:light-dark(#566069,#8b949e);--ac:light-dark(#0b8f5c,#3ddc97);--cr:light-dark(#c62828,#ff6b6b);--hi:light-dark(#b84d08,#ff8a3d);--me:light-dark(#8a6100,#f2b84b);--lo:light-dark(#1f5fbf,#6ea8fe);--r:6px;--mono:'JetBrains Mono',ui-monospace,Menlo,monospace;--sans:Inter,system-ui,sans-serif;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root[data-theme=dark]{color-scheme:dark}:root[data-theme=light]{color-scheme:light}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.55 var(--sans)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--s1);z-index:10}
+button,select{font:inherit;color:inherit;background:var(--s2);border:1px solid var(--bd);border-radius:var(--r);padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--mu)}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+button.pri{background:var(--ac);color:light-dark(#fff,#04120b);border-color:var(--ac);font-weight:600}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:11;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 20px;background:var(--s1);border-bottom:1px solid var(--bd)}
+.logo{display:flex;gap:8px;align-items:center;font-weight:600;letter-spacing:-.01em}
+nav{display:flex;gap:2px;flex:1;overflow-x:auto}
+nav button{border:0;background:none;color:var(--mu);white-space:nowrap}nav button[aria-current=page]{color:var(--tx);background:var(--s2)}
+.hero{max-width:1100px;margin:0 auto;padding:44px 20px 8px}
+h1{font-size:clamp(28px,4.4vw,44px);line-height:1.08;letter-spacing:-.035em;margin:0 0 14px;max-width:15em;font-weight:600}
+h2,h3{letter-spacing:-.01em;margin:16px 0 6px}h3{font-size:13px;color:var(--mu);font-weight:500}
+.hero p{color:var(--mu);max-width:40em;margin:0 0 16px}
+.how{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0 0;padding:0;list-style:none;color:var(--mu);font-size:13px}.how li{border-left:2px solid var(--ac);padding:0 12px 0 8px}
+main{max-width:1100px;margin:0 auto;padding:12px 20px 40px}
+.card{background:var(--s1);border:1px solid var(--bd);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.stat b{display:block;font-size:28px;letter-spacing:-.02em;font-weight:600}.mu{color:var(--mu)}
+.mono,code{font-family:var(--mono);font-size:12px}
+.b{display:inline-flex;gap:4px;align-items:center;border:1px solid currentColor;border-radius:4px;padding:0 6px;font-size:12px;white-space:nowrap}
+.critical{color:var(--cr)}.high{color:var(--hi)}.medium{color:var(--me)}.low{color:var(--lo)}.info{color:var(--mu)}
+.split{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:12px;align-items:start}@media(max-width:800px){.split{grid-template-columns:1fr}}
+.row{display:block;width:100%;text-align:left;border-radius:0;border:0;border-bottom:1px solid var(--bd);background:none;padding:10px 12px}
+.row[aria-current=true]{background:var(--s2);box-shadow:inset 3px 0 var(--ac)}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--bd);font-size:13px;font-weight:400}th{color:var(--mu)}
+.scroll{overflow-x:auto}
+.code{background:var(--bg);border:1px solid var(--bd);border-radius:var(--r);overflow-x:auto;font:12px/1.7 var(--mono)}.code div{white-space:pre;padding:0 8px}.code .hl{background:color-mix(in srgb,var(--hi) 20%,transparent)}.code i{color:var(--mu);font-style:normal;display:inline-block;width:3ch;margin-right:8px;text-align:right}
+.add{color:var(--ac)}.del{color:var(--cr)}
+textarea{width:100%;min-height:300px;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:var(--r);padding:10px;font:12px/1.6 var(--mono)}
+svg text{fill:var(--tx);font:11px var(--mono)}svg [data-act]{cursor:pointer}
+#g{width:100%;border:1px solid var(--bd);border-radius:var(--r);background:var(--bg);touch-action:none}
+</style></head><body>
+<header>
+<div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><g stroke="var(--ac)" stroke-width="1.6" fill="none" stroke-linecap="round"><path d="M3 8h18M3 16h18"/><path d="M9 3v18M15 3v18" opacity=".5"/></g><g fill="var(--ac)"><circle cx="9" cy="8" r="2"/><circle cx="15" cy="16" r="2"/></g><g stroke="var(--ac)" stroke-width="1.4" fill="var(--bg)"><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></g></svg>Keyweft</div>
+<nav id="nav" aria-label="Main"></nav>
+<button data-act="scan" class="pri">Scan</button><button data-act="theme" aria-label="Toggle theme">Theme</button>
+</header>
+<section class="hero">
+<h1>Your configurations should never fall out of sync.</h1>
+<p>Keyweft maps the relationships between your environment variables, Docker configurations, and CI pipelines to catch configuration drift before it breaks your deployments.</p>
+<button class="pri" data-act="start">Analyze a project</button> <a href="#how" style="color:var(--mu);margin-left:8px">See how it works</a>
+<ol class="how" id="how"><li>Discover files</li><li>Parse variables and references</li><li>Map relationships</li><li>Detect drift</li><li>Propose reviewable fixes</li></ol>
+</section>
+<main id="view"></main>
+<script>
+const J=(...a)=>a.join('\n');
+const SAMPLE={
+'.env.example':J('# Documented configuration','DATABASE_URL=postgres://user:pass@localhost:5432/app','REDIS_URL=redis://localhost:6379','JWT_SECRET=','LOG_LEVEL=info','SMTP_HOST=','STRIPE_KEY=',''),
+'.env.development':J('DATABASE_URL=postgres://dev:dev@localhost:5432/app','REDIS_URL=redis://localhost:6379','JWT_SECRET=dev-only','LOG_LEVEL=debug','SMTP_HOST=localhost','STRIPE_KEY=sk_test_123',''),
+'.env.staging':J('DATABASE_URL=postgres://stg:pw@db.stg:5432/app','JWT_SECRET=stg-secret','LOG_LEVEL=info','SMTP_HOST=smtp.stg.example','STRIPE_KEY=sk_test_456',''),
+'.env.production':J('DATABASE_URL=postgres://prod:pw@db.prod:5432/app','REDIS_URL=redis://cache.prod:6379','LOG_LEVEL=warn','LOG_LEVEL=info','SMTP_HOSTNAME=smtp.prod.example','STRIPE_KEY=sk_live_789','SENTRY_DSN=https://k@sentry.io/1',''),
+'docker-compose.yml':J('services:','  api:','    build:','      context: .','      args:','        NODE_VERSION: ${NODE_VERSION:-20}','    env_file:','      - .env.production','      - .env.secrets','    environment:','      - DATABASE_URL=${DATABASE_URL}','      - REDIS_URL=${REDIS_URL:?REDIS_URL is required}','      - SMTP_HOST=${SMTP_HOST}','      - JWT_SECRET=${JWT_SECRET}','      - WORKER_CONCURRENCY=${WORKER_CONCURRENCY}','      - PORT=${API_PORT:-3000}',''),
+'Dockerfile':J('ARG NODE_VERSION=20','FROM node:${NODE_VERSION}','ARG BUILD_SHA','ENV PORT=3000','ENV LOG_LEVEL=info','COPY . .','RUN echo $BUILD_SHA > .build','CMD ["node","server.js"]',''),
+'.github/workflows/deploy.yml':J('name: deploy','on: push','env:','  NODE_ENV: production','jobs:','  deploy:','    runs-on: ubuntu-latest','    steps:','      - run: ./deploy.sh','        env:','          DATABASE_URL: ${{ secrets.DATABASE_URL }}','          SENTRY_TOKEN: ${{ secrets.SENTRY_TOKEN }}','          API: ${{ env.API_BASE_URL }}',''),
+'keyweft.yml':J('ignore:','  - STRIPE_KEY  # consumed by app code outside the scan scope','')};
+
+/* ---------- engine: discovery, parsing, detection ---------- */
+const SEV=['critical','high','medium','low','info'],W={critical:10,high:5,medium:2,low:.5,info:0},ICON={critical:'▲',high:'◆',medium:'●',low:'■',info:'ℹ'};
+const REF=/\$\{([A-Za-z_]\w*)(?:(:?[-?+])([^}]*))?\}/g,formOf=o=>!o?'plain':o.includes('?')?'required':o.includes('-')?'default':'alt';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SECRET=/SECRET|TOKEN|PASS|KEY|DSN|CRED/i;
+const redact=(n,v)=>v==null||v===''?'(empty)':(SECRET.test(n)||/\/\/[^\/\s:]+:[^@\s]+@/.test(v)||/^(sk_|ghp_|xox)/.test(v))?'•••• redacted':v;
+const redactLine=l=>l.replace(/^(\s*(?:export\s+)?([A-Za-z_]\w*)\s*=\s*)(.+)$/,(m,p,n,v)=>p+redact(n,v.trim()));
+const kindOf=p=>/(^|\/)\.env(\.|$)/.test(p)?'env':/(^|\/)(docker-)?compose\.ya?ml$/.test(p)?'compose':/(^|\/)Dockerfile$/.test(p)?'docker':/\.github\/workflows\/[^\/]+\.ya?ml$|\.gitlab-ci\.yml$/.test(p)?'ci':/(^|\/)keyweft\.yml$/.test(p)?'cfg':null;
+const scopeOf=p=>{const b=p.split('/').pop();if(b==='.env.example')return'example';const m=b.match(/^\.env\.(.+)$/);return m?({dev:'development',stage:'staging',prod:'production'}[m[1]]||m[1]):'local'};
+const lev=(a,b)=>{const m=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=m[0];m[0]=i;for(let j=1;j<=b.length;j++){const t=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return m[b.length]};
+const sim=(a,b)=>{const q=1-lev(a,b)/Math.max(a.length,b.length);return(b.startsWith(a)||a.startsWith(b))?Math.max(q,.7):q};
+
+function pEnv(t,f){const o=[];t.split(/\r?\n/).forEach((l,i)=>{const m=l.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_.-]*)\s*=\s*(.*)$/);if(!m)return;let v=m[2];const q=v.match(/^(["'])(.*?)\1/);v=q?q[2]:v.replace(/\s+#.*$/,'').trim();o.push({name:m[1],value:v,line:i+1,file:f})});return o}
+function pCompose(t,f){const d=[],r=[],ef=[];let svc=null,sec=null;t.split(/\r?\n/).forEach((l,i)=>{const ln=i+1,m=l.match(/^(\s*)(.*)$/),ind=m[1].length,s=m[2].replace(/\s+#.*$/,'');
+for(const x of s.matchAll(REF))r.push({name:x[1],form:formOf(x[2]),file:f,line:ln,kind:'compose'});
+if(!s)return;if(ind===2&&/^[\w.-]+:\s*$/.test(s)){svc=s.slice(0,-1);sec=null;return}
+if(ind===4&&/^[\w-]+:/.test(s)){sec=s.split(':')[0];return}
+if(ind===6&&/^args:/.test(s)){sec='args';return}
+if(sec==='env_file'&&/^-\s*\S+/.test(s)){ef.push({path:s.replace(/^-\s*/,''),line:ln,svc,file:f});return}
+if(sec==='environment'||(sec==='args'&&ind>=8)){const k=s.match(/^(?:-\s*)?([A-Za-z_]\w*)\s*(?:[=:]\s*(.*))?$/);if(k){d.push({name:k[1],value:k[2]||'',file:f,line:ln,kind:'compose-'+sec,svc});r.push({name:k[1],form:'wired',file:f,line:ln,kind:'compose'})}}});return{d,r,ef}}
+function pDocker(t,f){const d=[],r=[];t.split(/\r?\n/).forEach((l,i)=>{const ln=i+1,m=l.match(/^\s*(ARG|ENV)\s+(.+)$/i);
+if(m){m[2].split(/\s+(?=[A-Za-z_]\w*=)/).forEach(p=>{const q=p.match(/^([A-Za-z_]\w*)(?:[=\s]\s*(.*))?$/);if(q){d.push({name:q[1],value:(q[2]||'').replace(/^["']|["']$/g,''),file:f,line:ln,kind:'dockerfile-'+m[1].toLowerCase()});r.push({name:q[1],form:'wired',file:f,line:ln,kind:'docker'})}})}
+else if(!/^\s*#/.test(l)){for(const x of l.matchAll(REF))r.push({name:x[1],form:formOf(x[2]),file:f,line:ln,kind:'docker'});for(const x of l.matchAll(/\$([A-Za-z_]\w*)/g))r.push({name:x[1],form:'plain',file:f,line:ln,kind:'docker'})}});return{d,r}}
+function pCI(t,f){const d=[],r=[];let ei=-1;t.split(/\r?\n/).forEach((l,i)=>{const ln=i+1,m=l.match(/^(\s*)(.*)$/),ind=m[1].length,s=m[2];
+if(ei>=0&&s&&ind<=ei)ei=-1;if(/^(env|variables):\s*$/.test(s)){ei=ind;return}
+if(ei>=0){const k=s.match(/^([A-Za-z_]\w*):\s*(.*)$/);if(k)d.push({name:k[1],value:k[2],file:f,line:ln,kind:'ci-env'})}
+for(const x of s.matchAll(/\$\{\{\s*(secrets|vars|env)\.([A-Za-z_]\w*)\s*\}\}/g))r.push({name:x[2],form:x[1],file:f,line:ln,kind:'ci'});
+for(const x of s.matchAll(REF))r.push({name:x[1],form:formOf(x[2]),file:f,line:ln,kind:'ci'})});return{d,r}}
+
+function analyze(F){
+const D=[],R=[],EF=[],errs=[],ign={},FD=[];let nfiles=0;
+for(const[p,t]of Object.entries(F)){const k=kindOf(p);if(!k)continue;if(t.length>262144){errs.push({file:p,msg:'Skipped: larger than 256 KB'});continue}
+if(k!=='cfg')nfiles++;
+try{if(k==='env'){const sc=scopeOf(p);pEnv(t,p).forEach(x=>D.push({...x,kind:'env',scope:sc}))}
+else if(k==='compose'){const o=pCompose(t,p);D.push(...o.d);R.push(...o.r);EF.push(...o.ef)}
+else if(k==='docker'){const o=pDocker(t,p);D.push(...o.d);R.push(...o.r)}
+else if(k==='ci'){const o=pCI(t,p);D.push(...o.d);R.push(...o.r)}
+else t.split('\n').forEach(l=>{const m=l.match(/^\s*-\s*([A-Za-z_]\w*)\s*(?:#\s*(.*))?$/);if(m)ign[m[1]]=m[2]||'no reason given'})}
+catch(e){errs.push({file:p,msg:String(e)})}}
+const env=D.filter(d=>d.kind==='env'),V={};env.forEach(d=>{(V[d.scope]=V[d.scope]||{})[d.name]=d});
+const ENVS=['development','staging','production'].filter(s=>V[s]),ex=V.example||{},all=new Set(env.map(d=>d.name));
+const exFile=V.example?Object.values(V.example)[0].file:'.env.example';
+const hard=n=>R.some(r=>r.name===n&&r.kind!=='ci'&&(r.form==='plain'||r.form==='required'));
+const add=o=>{o.id=o.rule+':'+(o.v||'')+':'+(o.scope||'');o.status='open';FD.push(o)};
+const sevM=(n,s)=>{const h=hard(n);return s==='production'?(h?'critical':'high'):(h?'high':'medium')};
+const rl=n=>R.filter(r=>r.name===n&&r.kind!=='ci').map(r=>`${r.file}:${r.line}`);
+/* duplicates */
+const g={};env.forEach(d=>(g[d.file+'\0'+d.name]=g[d.file+'\0'+d.name]||[]).push(d));
+Object.values(g).filter(a=>a.length>1).forEach(a=>{const df=new Set(a.map(x=>x.value)).size>1,n=a[0].name;add({rule:'dup',cat:'Duplicate declaration',sev:df?'high':'medium',v:n,scope:a[0].file,title:`${n} is declared ${a.length} times in ${a[0].file}`,why:df?'The same file gives this variable different values, so the effective value depends on the loader.':'The variable is declared more than once with the same value.',ev:a.map(x=>`line ${x.line}: ${redact(n,x.value)}`),locs:a.map(x=>({file:x.file,line:x.line})),fix:{file:a[0].file,op:'delete',line:a[0].line,label:`Remove the earlier declaration on line ${a[0].line} (most dotenv loaders keep the last value)`}})});
+/* cross-environment, renames, undocumented */
+const renamed=new Set(),used=new Set(R.map(r=>r.name));
+const expd=(n,s)=>!!ex[n]||(ENVS.length>1&&ENVS.filter(x=>x!==s).every(x=>V[x][n]));
+ENVS.forEach(s=>{const extra=Object.keys(V[s]).filter(n=>V.example&&!ex[n]&&!renamed.has(s+n));
+[...all].filter(n=>!V[s][n]&&expd(n,s)).sort().forEach(m=>{let best=null,bs=0;extra.forEach(e=>{if(renamed.has(s+e))return;const q=sim(m,e);if(q>bs){bs=q;best=e}});
+const f=Object.values(V).map(x=>x[m]).find(Boolean);
+if(best&&bs>=.6){renamed.add(s+best);renamed.add(m);renamed.add(best);const d=V[s][best],c=Math.min(95,Math.round(bs*100));
+add({rule:'rename',cat:'Suspected rename',sev:sevM(m,s),conf:c,v:m,scope:s,title:`${m} may have been renamed to ${best} in ${s}`,why:`${m} is declared elsewhere but absent in ${s}, where undocumented ${best} appears instead. This is a suspicion, not a confirmed rename.`,ev:[`name similarity ${c}%`,`${m} missing from ${s}; ${best} present in ${s} only`,hard(m)?`${m} is referenced by Compose or Docker without a default`:`${m} has no Compose or Docker reference`],locs:[{file:d.file,line:d.line},{file:f.file,line:f.line}],fix:{file:d.file,op:'replace',line:d.line,text:F[d.file].split('\n')[d.line-1].replace(best,m),label:`Rename ${best} to ${m} in ${d.file}`}})}
+else{const tf=Object.values(V[s])[0].file;add({rule:'missing',cat:'Missing variable',sev:sevM(m,s),v:m,scope:s,title:`${m} is missing from ${s}`,why:`${m} is declared in ${ex[m]?exFile:'the other environments'} but not in ${s}.`+(hard(m)?' Compose or Docker references it without a default.':''),ev:[`absent from ${tf}`,`declared at ${f.file}:${f.line}`,hard(m)?'referenced without a default':'no hard reference found'],locs:[{file:f.file,line:f.line}],fix:{file:tf,op:'append',text:`${m}=`,label:`Add ${m}= to ${tf} as an empty placeholder; you supply the value`}})}})});
+if(V.example)[...all].filter(n=>!ex[n]&&!renamed.has(n)).forEach(n=>add({rule:'undoc',cat:'Undocumented variable',sev:'medium',v:n,title:`${n} is not documented in ${exFile}`,why:'The variable is declared in an environment file but missing from the example file new developers copy from.',ev:env.filter(d=>d.name===n).map(d=>`declared at ${d.file}:${d.line}`),locs:env.filter(d=>d.name===n).map(d=>({file:d.file,line:d.line})),fix:{file:exFile,op:'append',text:`${n}=`,label:`Document ${n} in ${exFile} with an empty placeholder`}}));
+/* references */
+const declared=new Set(D.filter(d=>d.kind!=='ci-env'&&!(d.kind.startsWith('compose')&&/\$\{/.test(d.value))).map(d=>d.name)),inEnv=new Set(all),seen=new Set();
+R.filter(r=>r.kind!=='ci').forEach(r=>{
+if((r.form==='plain'||r.form==='required')&&!declared.has(r.name)&&!seen.has(r.name)){seen.add(r.name);const req=R.some(x=>x.name===r.name&&x.form==='required');add({rule:'orphan',cat:'Orphaned reference',sev:req?'critical':'high',v:r.name,title:`${r.name} is referenced but never declared`,why:req?'Compose requires this variable (:?) and no source declares it, so startup will fail.':'No env file, ARG or ENV declares it, so it expands to an empty string.',ev:rl(r.name).map(x=>`referenced at ${x}`),locs:R.filter(x=>x.name===r.name&&x.kind!=='ci').map(x=>({file:x.file,line:x.line})),fix:{file:exFile,op:'append',text:`${r.name}=`,label:`Declare ${r.name} in ${exFile} as an empty placeholder`}})}
+else if(r.form==='default'&&!inEnv.has(r.name)&&!seen.has('d'+r.name)){seen.add('d'+r.name);add({rule:'default',cat:'Default expression',sev:'info',v:r.name,title:`${r.name} always falls back to its default`,why:'The reference has a default (:-), so a missing declaration is not an error. Not counted as drift.',ev:[`referenced at ${r.file}:${r.line}`,'no env file declares it'],locs:[{file:r.file,line:r.line}]})}});
+R.filter(r=>r.kind==='ci').forEach(r=>{const k=r.name+r.form;if(seen.has(k))return;
+if(r.form==='env'&&!D.some(d=>d.kind==='ci-env'&&d.file===r.file&&d.name===r.name)){seen.add(k);add({rule:'ciorphan',cat:'CI inconsistency',sev:'high',v:r.name,scope:r.file,title:`${r.name} is read from env.* but not set in the workflow`,why:'The expression resolves to an empty string at run time.',ev:[`read at ${r.file}:${r.line}`,'no env: block in this workflow sets it'],locs:[{file:r.file,line:r.line}]})}
+else if((r.form==='secrets'||r.form==='vars')&&V.example&&!ex[r.name]){seen.add(k);add({rule:'ciundoc',cat:'CI inconsistency',sev:'low',v:r.name,scope:r.file,title:`CI uses ${r.form}.${r.name}, which is not in ${exFile}`,why:'Secrets live in the CI platform and cannot be verified here. The variable is just undocumented.',ev:[`read at ${r.file}:${r.line}`],locs:[{file:r.file,line:r.line}]})}});
+/* unused, docker, env_file, values */
+[...all].filter(n=>!used.has(n)&&!renamed.has(n)).sort().forEach(n=>{const d=env.find(x=>x.name===n);add({rule:'unused',cat:'Unused variable',sev:'low',v:n,title:`${n} has no detectable reference`,why:'Nothing in Compose, Dockerfile or CI uses it. Application code outside the scan scope may still read it.',ev:['no reference found in scanned files'],locs:[{file:d.file,line:d.line}]})});
+D.filter(d=>d.kind==='dockerfile-arg'&&d.value===''&&!D.some(x=>x.kind==='compose-args'&&x.name===d.name)).forEach(d=>add({rule:'arg',cat:'Docker',sev:'medium',v:d.name,title:`ARG ${d.name} has no default and is never supplied`,why:'The build gets an empty value unless a build arg is passed.',ev:[`declared at ${d.file}:${d.line}`,'no build args entry in Compose'],locs:[{file:d.file,line:d.line}]}));
+EF.forEach(e=>{const p=e.path.replace(/^\.\//,'');if(!(p in F))add({rule:'envfile',cat:'Docker',sev:'high',v:p,scope:e.svc,title:`env_file ${p} does not exist`,why:'Compose refuses to start the service when a listed env_file is missing.',ev:[`listed at ${e.file}:${e.line}`],locs:[{file:e.file,line:e.line}]})});
+all.forEach(n=>{if(!/LEVEL|MODE|DEBUG|PORT|REGION|^NODE_ENV$/.test(n))return;const vs=ENVS.filter(s=>V[s][n]).map(s=>[s,V[s][n]]);if(new Set(vs.map(x=>x[1].value)).size>1)add({rule:'val',cat:'Value difference',sev:'info',v:n,title:`${n} differs across environments`,why:'A non-secret setting with different values. Often intentional; suppress it if so.',ev:vs.map(([s,d])=>`${s}: ${redact(n,d.value)}`),locs:vs.map(([s,d])=>({file:d.file,line:d.line}))})});
+FD.forEach(f=>{const r=f.v&&ign[f.v];if(r){f.status='ignored';f.reason=r}});
+FD.sort((a,b)=>SEV.indexOf(a.sev)-SEV.indexOf(b.sev)||a.id.localeCompare(b.id));
+const open=FD.filter(f=>f.status==='open'),pen=open.reduce((s,f)=>s+W[f.sev],0);
+return{findings:FD,open,ign:FD.filter(f=>f.status==='ignored'),pen,health:Math.round(100/(1+pen/40)),nfiles,nvars:new Set([...D.map(d=>d.name),...R.map(r=>r.name)]).size,D,R,V,ENVS,errs}}
+
+/* ---------- app state ---------- */
+let F={...SAMPLE},A=null,hist=[],undo=[],view='overview',sel=null,sv='all',showIgn=false,prev=new Set(),isSample=true,cur='.env.production',vsel=null,Z={k:1,x:0,y:0},msg='';
+const $=s=>document.querySelector(s),bdg=s=>`<span class="b ${s}"><span aria-hidden="true">${ICON[s]}</span>${s}</span>`;
+function scan(){const a=analyze(F),ids=new Set(a.findings.map(f=>f.id)),first=!hist.length;a.findings.forEach(f=>f.isNew=!first&&!prev.has(f.id));
+hist.unshift({n:hist.length+1,t:new Date().toLocaleTimeString(),open:a.open.length,nw:a.findings.filter(f=>f.isNew).length,res:[...prev].filter(i=>!ids.has(i)).length,health:a.health});prev=ids;A=a;render()}
+const snip=(f,n)=>{const L=(F[f]||'').split('\n');let h='';for(let i=Math.max(1,n-1);i<=Math.min(L.length,n+1);i++)h+=`<div${i===n?' class="hl"':''}><i>${i}</i>${esc(redactLine(L[i-1]))}</div>`;return`<div class="code">${h}</div>`};
+const diff=x=>{const o=(F[x.file]||'').split('\n')[x.line-1];return`<div class="code"><div class="mu">${esc(x.file)}</div>${x.op!=='append'?`<div class="del">- ${esc(redactLine(o))}</div>`:''}${x.op!=='delete'?`<div class="add">+ ${esc(redactLine(x.text))}</div>`:''}</div>`};
+function applyFix(x){const t=F[x.file]??(x.file==='keyweft.yml'?'ignore:\n':''),L=t.split('\n');undo.push({file:x.file,before:F[x.file],label:x.label});
+if(x.op==='append'){if(L[L.length-1]==='')L.pop();L.push(x.text,'')}else if(x.op==='replace')L[x.line-1]=x.text;else L.splice(x.line-1,1);F[x.file]=L.join('\n');scan()}
+function undoLast(){const u=undo.pop();if(!u)return;if(u.before===undefined)delete F[u.file];else F[u.file]=u.before;scan()}
+function detail(f){return`<h2 style="margin-top:0">${esc(f.title)}</h2><p>${bdg(f.sev)} <span class="b info">${f.cat}</span> <span class="b info">${f.status}</span>${f.conf?` <span class="b info">confidence ${f.conf}%</span>`:''}${f.isNew?' <span class="b low">new since last scan</span>':''}</p><p>${esc(f.why)}</p>${f.status==='ignored'?`<p><b>Suppressed in keyweft.yml:</b> ${esc(f.reason)}</p>`:''}
+<h3>Why it was detected</h3><ul>${f.ev.map(e=>`<li class="mono">${esc(e)}</li>`).join('')}</ul>
+<h3>Affected files</h3><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">${f.locs.map(l=>`<div><div class="mono mu">${esc(l.file)}:${l.line}</div>${snip(l.file,l.line)}</div>`).join('')}</div>
+${f.fix?`<h3>Proposed fix</h3><p>${esc(f.fix.label)}</p>${diff(f.fix)}<p><button class="pri" data-act="apply" data-id="${esc(f.id)}">Approve and apply</button></p><p class="mu">Edits the in-browser copy only, keeps a backup you can undo, then re-scans. Secret values are never invented.</p>`:'<p class="mu">No safe automatic fix. Resolve this one manually.</p>'}
+${f.status==='open'&&f.v?`<p><button data-act="sup" data-id="${esc(f.id)}">Suppress in keyweft.yml</button></p>`:''}`}
+const V_={
+overview(){const a=A,c=s=>a.open.filter(f=>f.sev===s).length;return`${isSample?'<p class="mu">Demonstration workspace: sample files with deliberate problems, analysed by the same engine your own folder would use.</p>':''}
+<div class="grid"><div class="card stat"><span class="mu">Configuration health</span><b>${a.health}</b></div><div class="card stat"><span class="mu">Config files</span><b>${a.nfiles}</b></div><div class="card stat"><span class="mu">Variables</span><b>${a.nvars}</b></div><div class="card stat"><span class="mu">Open findings</span><b>${a.open.length}</b></div><div class="card stat"><span class="mu">Suppressed</span><b>${a.ign.length}</b></div></div>
+<div class="split"><div class="card"><h3>Why this score</h3><div class="scroll"><table><tr><th>Severity</th><th>Open</th><th>Weight</th><th>Penalty</th></tr>${SEV.map(s=>`<tr><td>${bdg(s)}</td><td>${c(s)}</td><td>${W[s]}</td><td>${c(s)*W[s]}</td></tr>`).join('')}</table></div><p class="mono mu">penalty ${a.pen}; health = 100 / (1 + penalty/40)</p></div>
+<div class="card"><h3>Scan history</h3><div class="scroll"><table><tr><th>Scan</th><th>Time</th><th>Open</th><th>New</th><th>Resolved</th><th>Health</th></tr>${hist.map(h=>`<tr><td>#${h.n}</td><td>${h.t}</td><td>${h.open}</td><td>${h.nw}</td><td>${h.res}</td><td>${h.health}</td></tr>`).join('')}</table></div></div></div>
+${a.errs.length?`<div class="card"><h3>Parsing problems</h3>${a.errs.map(e=>`<p class="mono">${esc(e.file)}: ${esc(e.msg)}</p>`).join('')}</div>`:''}
+<p><button class="pri" data-act="nav" data-v="findings">Investigate findings</button></p>`},
+findings(){const l=A.findings.filter(f=>(showIgn||f.status==='open')&&(sv==='all'||f.sev===sv)),f=A.findings.find(x=>x.id===sel&&l.includes(x))||l[0];
+return`<div class="card" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center"><label>Severity <select id="sv"><option value="all">All</option>${SEV.map(s=>`<option ${s===sv?'selected':''}>${s}</option>`).join('')}</select></label><label><input type="checkbox" id="ig" ${showIgn?'checked':''}> Show suppressed</label><span class="mu">${l.length} shown</span></div>
+<div class="split"><div class="card" style="padding:0">${l.map(x=>`<button class="row" data-act="sel" data-id="${esc(x.id)}" aria-current="${x===f}">${bdg(x.sev)} ${x.isNew?'<span class="b low">new</span>':''}<div>${esc(x.title)}</div><div class="mono mu">${x.cat}</div></button>`).join('')||'<p class="mu" style="padding:12px">No findings match.</p>'}</div><div class="card">${f?detail(f):'<p class="mu">Nothing to investigate.</p>'}</div></div>`},
+map(){const a=A,vars=[...new Set([...a.D.filter(d=>d.kind==='env'),...a.R].map(x=>x.name))].sort(),Lf=[...new Set(a.D.filter(d=>d.kind==='env').map(d=>d.file))].sort(),Rf=[...new Set(a.R.map(r=>r.file))].sort(),H=Math.max(vars.length*24,Lf.length*34,Rf.length*34)+50;
+const yv=n=>34+vars.indexOf(n)*24,yf=(L,f)=>34+(L.indexOf(f)+.5)*((H-50)/L.length),rk={},decl=new Set(a.D.filter(d=>d.kind==='env').map(d=>d.name));
+a.open.forEach(f=>{if(f.v)rk[f.v]=Math.min(rk[f.v]??9,SEV.indexOf(f.sev))});
+const C=['var(--cr)','var(--hi)','var(--me)','var(--lo)'],col=n=>rk[n]<4?C[rk[n]]:'var(--mu)',eg=new Set(),E=[],sh=p=>p.length>24?'…'+p.slice(-23):p;
+a.D.filter(d=>d.kind==='env').forEach(d=>{const k='L'+d.file+d.name;if(!eg.has(k)){eg.add(k);E.push([170,yf(Lf,d.file),300,yv(d.name),d.name])}});
+a.R.forEach(r=>{const k='R'+r.file+r.name;if(!eg.has(k)){eg.add(k);E.push([460,yv(r.name),590,yf(Rf,r.file),r.name])}});
+const vf=a.findings.filter(f=>f.v===vsel);
+return`<div class="card"><p style="margin-top:0">Declarations (left) feed variables (centre) that Compose, Dockerfiles and CI consume (right). Edge and outline colour plus the symbol show the worst open finding; dashed outline means never declared. Select a variable to isolate it. Drag to pan, scroll to zoom.</p><p><button data-act="z" data-d="1.2">Zoom in</button> <button data-act="z" data-d="0.83">Zoom out</button> <button data-act="z" data-d="0">Reset</button></p>
+<svg id="g" viewBox="0 0 760 ${H}" role="img" aria-label="Configuration relationship graph"><g id="vp">${E.map(e=>`<path d="M${e[0]} ${e[1]} C${(e[0]+e[2])/2} ${e[1]},${(e[0]+e[2])/2} ${e[3]},${e[2]} ${e[3]}" fill="none" stroke="${e[4]===vsel?'var(--ac)':vsel?'var(--bd)':col(e[4])}" stroke-width="${e[4]===vsel?2:1}" opacity="${vsel&&e[4]!==vsel?.4:.8}"/>`).join('')}
+${Lf.map(f=>`<g><rect x="10" y="${yf(Lf,f)-11}" width="160" height="22" rx="4" fill="var(--s1)" stroke="var(--bd)"/><text x="18" y="${yf(Lf,f)+4}">${esc(sh(f))}</text></g>`).join('')}
+${Rf.map(f=>`<g><rect x="590" y="${yf(Rf,f)-11}" width="160" height="22" rx="4" fill="var(--s1)" stroke="var(--bd)"/><text x="598" y="${yf(Rf,f)+4}">${esc(sh(f))}</text></g>`).join('')}
+${vars.map(n=>`<g data-act="node" data-n="${n}" tabindex="0" role="button" aria-label="${n}${rk[n]<4?', '+SEV[rk[n]]+' finding':''}"><rect x="300" y="${yv(n)-10}" width="160" height="20" rx="4" fill="var(--s2)" stroke="${n===vsel?'var(--ac)':col(n)}" stroke-width="${n===vsel?2:1.5}" ${decl.has(n)?'':'stroke-dasharray="3 2"'}/><text x="308" y="${yv(n)+4}">${rk[n]<4?ICON[SEV[rk[n]]]+' ':''}${n}</text></g>`).join('')}</g></svg></div>
+${vsel?`<div class="card"><h3>${esc(vsel)}</h3>${vf.map(f=>`<p>${bdg(f.sev)} ${esc(f.title)} <button data-act="open" data-id="${esc(f.id)}">Open finding</button></p>`).join('')||'<p class="mu">No findings for this variable.</p>'}</div>`:''}`},
+env(){const a=A,sc=['example',...a.ENVS],names=[...new Set(sc.flatMap(s=>Object.keys(a.V[s]||{})))].sort();
+return`<div class="card scroll"><p style="margin-top:0" class="mu">Values come from the scanned files. Likely secrets are redacted (name and value heuristics, not proof). Differences are not errors by themselves.</p><table><tr><th>Variable</th>${sc.map(s=>`<th>${s}</th>`).join('')}</tr>${names.map(n=>`<tr><td class="mono">${n}</td>${sc.map(s=>{const d=(a.V[s]||{})[n];return d?`<td class="mono">${esc(redact(n,d.value))}</td>`:'<td class="medium"><span aria-hidden="true">✕</span> missing</td>'}).join('')}</tr>`).join('')}</table></div>`},
+files(){const k=Object.keys(F).sort();if(!(cur in F))cur=k[0];
+return`${msg?`<p class="medium">${msg}</p>`:''}<div class="split"><div class="card" style="padding:0">${k.map(p=>`<button class="row" data-act="file" data-p="${esc(p)}" aria-current="${p===cur}"><span class="mono">${esc(p)}</span></button>`).join('')}<div style="padding:12px"><label class="mu">Open a project folder. Files are read in your browser and never uploaded.<br><input type="file" id="dir" webkitdirectory multiple></label></div></div>
+<div class="card"><div class="mono mu">${esc(cur)}</div><textarea id="ed" spellcheck="false" aria-label="Edit file">${esc(F[cur]||'')}</textarea><p><button class="pri" data-act="scan">Re-scan</button> ${undo.length?`<button data-act="undo">Undo: ${esc(undo.at(-1).label)}</button>`:''}</p></div></div>`}};
+const NAV=[['overview','Overview'],['findings','Findings'],['map','Configuration map'],['env','Environments'],['files','Files']];
+function render(){$('#nav').innerHTML=NAV.map(([k,l])=>`<button data-act="nav" data-v="${k}" ${k===view?'aria-current="page"':''}>${l}</button>`).join('');$('#view').innerHTML=V_[view]();if(view==='map')bindMap()}
+function bindMap(){const s=$('#g'),g=$('#vp'),ap=()=>g.setAttribute('transform',`translate(${Z.x} ${Z.y}) scale(${Z.k})`);ap();
+s.addEventListener('wheel',e=>{e.preventDefault();Z.k=Math.min(3,Math.max(.4,Z.k*(e.deltaY<0?1.1:.9)));ap()},{passive:false});
+let d=null;s.addEventListener('pointerdown',e=>{if(e.target.closest('[data-act]'))return;d={x:e.clientX-Z.x,y:e.clientY-Z.y};s.setPointerCapture(e.pointerId)});
+s.addEventListener('pointermove',e=>{if(d){Z.x=e.clientX-d.x;Z.y=e.clientY-d.y;ap()}});s.addEventListener('pointerup',()=>d=null)}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act,d=t.dataset,fd=()=>A.findings.find(f=>f.id===d.id);
+if(a==='scan')scan();else if(a==='nav'){view=d.v;render()}else if(a==='start'){view='files';render();$('#view').scrollIntoView()}
+else if(a==='sel'){sel=d.id;render()}else if(a==='apply')applyFix(fd().fix);
+else if(a==='sup'){const f=fd();applyFix({file:'keyweft.yml',op:'append',text:`  - ${f.v}  # suppressed in the UI: add the reason`,label:`Suppress ${f.v}`})}
+else if(a==='file'){cur=d.p;render()}else if(a==='undo')undoLast();else if(a==='node'){vsel=vsel===d.n?null:d.n;render()}
+else if(a==='open'){sel=d.id;view='findings';render()}else if(a==='z'){Z=+d.d?{...Z,k:Z.k*+d.d}:{k:1,x:0,y:0};render()}
+else if(a==='theme'){const r=document.documentElement;r.dataset.theme=(r.dataset.theme||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'))==='dark'?'light':'dark'}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('g[data-act]'))e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))});
+document.addEventListener('input',e=>{if(e.target.id==='ed')F[cur]=e.target.value});
+document.addEventListener('change',async e=>{const t=e.target;if(t.id==='sv'){sv=t.value;render()}else if(t.id==='ig'){showIgn=t.checked;render()}
+else if(t.id==='dir'){const o={};for(const f of t.files){const p=f.webkitRelativePath.split('/').slice(1).join('/');if(/(^|\/)(node_modules|\.git)\//.test(p)||!kindOf(p)||f.size>262144)continue;o[p]=await f.text()}
+if(Object.keys(o).length){F=o;isSample=false;undo=[];hist=[];prev=new Set();cur=null;msg='';scan()}else{msg='No supported configuration files found in that folder.';render()}}});
+scan();
+</script></body></html>
