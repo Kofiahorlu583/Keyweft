@@ -29,7 +29,11 @@ jobs:
       - name: Tests (includes the security suite)
         run: python -m pytest -q
       - name: Dependency audit
-        run: pip-audit --strict --skip-editable
+        # Audit exactly what is installed, minus Keyweft itself: it is not on PyPI,
+        # and --strict treats a skipped package as a failure.
+        run: |
+          python -m pip freeze --exclude-editable > "$RUNNER_TEMP/requirements.txt"
+          pip-audit --strict --no-deps --disable-pip -r "$RUNNER_TEMP/requirements.txt"
       - name: Static analysis
         run: bandit -r keyweft -ll
 

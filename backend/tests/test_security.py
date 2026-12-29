@@ -191,3 +191,12 @@ def test_upload_target_rejects_sibling_with_shared_prefix(tmp_path):
         pytest.skip("symlinks not permitted on this system")
     with pytest.raises(BoundaryError):
         _safe_new_path(root, "link/.env")
+
+
+@pytest.mark.parametrize("method", ["update_project", "update_scan"])
+def test_store_updates_reject_unknown_columns(tmp_path, method):
+    """Column names are interpolated into SQL, so only allow-listed ones may pass."""
+    from keyweft.store import Store
+    store = Store(tmp_path / "t.db")
+    with pytest.raises(ValueError):
+        getattr(store, method)("id", **{"name = 'x' --": "y"})

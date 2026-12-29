@@ -129,7 +129,8 @@ class Store:
             args.append(json.dumps(v) if k == "exclude_globs" else int(v) if k == "include_source" else v)
         sets.append("updated_at = ?")
         args.append(time.time())
-        self.x(f"UPDATE projects SET {', '.join(sets)} WHERE id = ?", (*args, pid))
+        # Column names come only from the allow-list above; values are bound parameters.
+        self.x(f"UPDATE projects SET {', '.join(sets)} WHERE id = ?", (*args, pid))  # nosec B608
 
     def delete_project(self, pid: str) -> None:
         self.x("DELETE FROM projects WHERE id = ?", (pid,))
@@ -152,7 +153,8 @@ class Store:
                 raise ValueError(k)
             sets.append(f"{k} = ?")
             args.append(json.dumps(v) if k in json_cols else v)
-        self.x(f"UPDATE scans SET {', '.join(sets)} WHERE id = ?", (*args, sid))
+        # Column names come only from the allow-list above; values are bound parameters.
+        self.x(f"UPDATE scans SET {', '.join(sets)} WHERE id = ?", (*args, sid))  # nosec B608
 
     def get_scan(self, pid: str, sid: str, full: bool = True) -> dict | None:
         rows = self.q("SELECT * FROM scans WHERE id = ? AND project_id = ?", (sid, pid))
