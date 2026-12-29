@@ -1,0 +1,13 @@
+title = "Keyweft"
+
+[extend]
+useDefault = true
+
+# These paths hold deliberately fake credentials: redaction tests need realistic
+# formats, and the demo repository shows what drift around secrets looks like.
+[allowlist]
+description = "Synthetic test fixtures and the demo repository"
+paths = [
+  '''^backend/tests/''',
+  '''^backend/keyweft/sample_repo/''',
+]

@@ -1,0 +1,16 @@
+# Dependencies and builds
+node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+build/
+*.egg-info/
+__pycache__/
+.pytest_cache/
+
+# Local Keyweft data (never commit: database, uploads, backups)
+backend/data/
+
+# Real environment files
+.env
+.env.local

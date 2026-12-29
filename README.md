@@ -2,138 +2,178 @@
 
 **Every variable. Every config. One consistent system.**
 
-Keyweft is a configuration intelligence prototype. It reads the files that define a project’s environment (`.env` files, Docker Compose, Dockerfiles, CI workflows), maps how they relate, and flags drift between them before it turns into a failed deployment.
+Keyweft is a local-first developer tool that finds configuration drift. It reads your
+`.env` templates, Docker Compose files, Dockerfiles and CI pipelines together, maps
+where every variable is declared, passed and used, and reports where they disagree,
+before a deploy finds out.
 
-> **Status: early prototype.** The analysis engine and the UI work. The CLI, Git analysis, backend and automated tests do not exist yet. See [What works and what doesn’t](#what-works-and-what-doesnt).
+- **Static analysis only.** Nothing from a scanned repository is executed.
+- **Runs on your machine.** The API listens on `127.0.0.1`; there is no telemetry and no external service.
+- **Values are not stored.** Variable values are classified (empty, placeholder, set, secret-like) and discarded.
+- **Changes need approval.** Fixes are shown as a diff, need explicit approval, are backed up and can be undone.
 
-## Run it
+## Contents
 
-There is no install and no build step.
+| Path | What it is |
+| --- | --- |
+| `backend/` | Python package `keyweft`: parsers, rule engine, SQLite store, FastAPI app and CLI |
+| `backend/keyweft/sample_repo/` | The "Acme Orders API" demo repository used by onboarding and tests |
+| `frontend/` | React + TypeScript web app (Vite, Tailwind CSS v4) |
+| `docs/PRODUCT.md` | Positioning, personas, journeys, MVP scope and non-goals |
+| `docs/DESIGN.md` | Design tokens, the weft mark, typography and components |
+| `docs/ARCHITECTURE.md` | Components, data flow, rules, scoring and storage |
+| `docs/THREAT_MODEL.md` | Assets, trust boundaries, threats and mitigations |
+| `SECURITY.md` | Security model summary and how to report a vulnerability |
+| `index.html` | The earlier single-file browser prototype, kept for reference. It is separate from the app |
 
-1. Download or clone this repo.
-2. Open `index.html` in a recent browser (Chrome or Edge 123+, Firefox 120+, Safari 17.5+).
-3. The app loads with a **demonstration workspace**: sample files with deliberate problems, scanned by the real engine.
-4. To scan your own project, go to **Files** and choose **Open a project folder**.
+## Requirements
 
-## Privacy
+- Python 3.11 or newer (developed and tested on 3.14)
+- Node.js 20 or newer, for the web app
 
-- Files you open are read in your browser. Their contents are never uploaded or sent anywhere.
-- The page requests the Inter and JetBrains Mono fonts from Google Fonts. If that fails, it falls back to system fonts. No configuration content is part of that request.
-- Values that look like secrets are redacted in the UI (see [Secret redaction](#secret-redaction)).
-- The app never executes scripts, Docker or CI pipelines. It only reads text.
+## Run it locally
+
+Install the backend and its test dependencies (a virtual environment is recommended):
+
+```bash
+cd backend
+python -m pip install -e ".[test]"
+```
+
+Start the API on `127.0.0.1:8765`:
+
+```bash
+keyweft serve --port 8765
+```
+
+In a second terminal, start the web app on `127.0.0.1:5173` (it proxies `/api` to the backend):
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open <http://127.0.0.1:5173>, choose **Analyze a project**, and start with the demo workspace.
+
+### Single-port mode
+
+Build the frontend once and the API serves it as well:
+
+```bash
+cd frontend && npm run build
+keyweft serve            # then open http://127.0.0.1:8765
+```
+
+The API looks for `frontend/dist` next to the backend source. When Keyweft is installed
+from a wheel, point `KEYWEFT_FRONTEND_DIST` at a built `dist` folder.
+
+## CLI
+
+```bash
+keyweft scan PATH [--format text|json] [--fail-on SEVERITY] [--strict]
+                  [--include-source] [--config FILE] [--no-color]
+```
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Scan completed; policy passed or no policy configured |
+| 1 | Policy failed: findings at or above `--fail-on`, or parse errors with `--strict` |
+| 2 | Usage or configuration error |
+
+A `.keyweft.yml` at the repository root can set `fail_on`, `strict`, `include_source`,
+`exclude_paths` and reviewed `ignore` entries, so CI and teammates share the same policy.
+
+Keyweft is not published to PyPI. In CI, install it from your copy of this repository,
+for example:
+
+```yaml
+- run: pip install "git+https://github.com/Kofiahorlu583/Keyweft.git#subdirectory=backend"
+- run: keyweft scan . --fail-on high
+```
 
 ## What it detects
 
-| Finding | What it means | Severity |
-|---|---|---|
-| Missing variable | Declared in `.env.example` (or in every other environment) but absent from one environment file | Critical in production, high elsewhere, when Compose or Docker references it without a default. Otherwise high in production and medium elsewhere |
-| Suspected rename | A variable missing from an environment, while a similarly named undocumented one appears there. Always labelled a suspicion, with a confidence percentage | Same as a missing variable |
-| Undocumented variable | Declared in an environment file but not in `.env.example` | Medium |
-| Orphaned reference | Compose or Docker references `${X}` or `${X:?msg}` but nothing declares `X` | Critical for `:?`, otherwise high |
-| Default expression | `${X:-default}` where no env file declares `X`. Not counted as drift | Info |
-| Duplicate declaration | The same variable declared twice in one file | High if the values differ, otherwise medium |
-| Unused variable | Declared but with no detectable reference. Application code outside the scan scope may still use it | Low |
-| Docker `ARG` without a default | The `ARG` has no default and Compose never supplies it | Medium |
-| Missing `env_file` | Compose lists an `env_file` that is not in the workspace | High |
-| CI: `env.X` not set | A workflow reads `${{ env.X }}` but never sets it | High |
-| CI: undocumented secret | A workflow uses `secrets.X` or `vars.X` that is not in `.env.example`. Secrets live in the CI platform and cannot be verified here | Low |
-| Value difference | Non-secret settings (names containing `LEVEL`, `MODE`, `DEBUG`, `PORT`, `REGION`, or `NODE_ENV`) that differ across environments. Often intentional | Info |
+| Category | Rules |
+| --- | --- |
+| Missing | `missing.compose`, `project.no_template` |
+| Orphaned | `orphaned.compose` (severity depends on the interpolation form) |
+| Suspected rename | `renamed.suspected`, with a confidence built from name similarity and CI value mappings |
+| Unused | `unused.confirmed` (needs source scanning), `unused.potential`, `unused.dockerfile_arg` |
+| Duplicates | `duplicate.declaration`, `duplicate.case_variant` |
+| CI/CD | `ci.compose_input_missing`, `ci.undocumented`, `orphaned.ci_env` |
+| Cross-file | `cross_file.environment_missing`, `cross_file.environment_undocumented`, `cross_file.build_arg_unconsumed` |
 
-The three Compose forms are treated differently on purpose: `${X}` is a hard reference, `${X:-d}` has a default so a missing declaration is not an error, and `${X:?e}` fails startup if `X` is missing.
+Supported inputs: dotenv files (`.env`, `.env.*`, `*.env`, templates such as
+`.env.example`), Compose files (including overrides), Dockerfiles (`Dockerfile`,
+`Dockerfile.*`, `*.dockerfile`), GitHub Actions workflows, GitLab CI, and, when you opt in,
+application source in common languages (environment reads only).
 
-## Supported files
+The **health score** is `100 - min(100, 15*critical + 6*high + 2*medium + 0.5*low)` over open findings.
 
-| Kind | Files |
-|---|---|
-| Environment | `.env`, `.env.example`, `.env.development`, `.env.staging`, `.env.production`, other `.env.*` |
-| Docker | `docker-compose.yml`, `docker-compose.yaml`, `compose.yml`, `compose.yaml`, `Dockerfile` |
-| CI | `.github/workflows/*.yml`, `.github/workflows/*.yaml`, `.gitlab-ci.yml` |
-| Project config | `keyweft.yml` (suppressions only) |
+## Configuration
 
-Files over 256 KB are skipped and reported. `node_modules` and `.git` are ignored.
+| Variable | Purpose |
+| --- | --- |
+| `KEYWEFT_DATA_DIR` | Where the database, managed copies and backups live. Default: `%LOCALAPPDATA%\Keyweft` on Windows, `~/Library/Application Support/Keyweft` on macOS, `$XDG_DATA_HOME/keyweft` (or `~/.local/share/keyweft`) elsewhere |
+| `KEYWEFT_ALLOWED_ROOTS` | Path list (`os.pathsep`-separated). When set, local projects must live under one of these folders |
+| `KEYWEFT_ALLOWED_HOSTS` | Extra host names the API accepts, comma-separated. Defaults to `localhost`, `127.0.0.1` and `::1` only |
+| `KEYWEFT_API_TOKEN` | Requires `Authorization: Bearer <token>` on every API call. Meant for scripted use; the web app does not send it yet |
+| `KEYWEFT_DEV` | Enables the OpenAPI docs at `/api/docs` |
+| `KEYWEFT_FRONTEND_DIST` | Built frontend to serve in single-port mode |
 
-## The app
+## Tests
 
-- **Overview:** health score with its full calculation, counts, and scan history showing new and resolved findings between scans.
-- **Findings:** filter by severity, then inspect a finding’s explanation, evidence, source lines and proposed fix.
-- **Configuration map:** declarations on the left, variables in the middle, consumers on the right. Colour and a symbol mark each variable’s worst open finding, and a dashed outline means it is never declared. Select a variable to isolate it, drag to pan, and scroll to zoom.
-- **Environments:** variable-by-environment matrix with redacted values.
-- **Files:** view and edit any file, then re-scan.
-
-### Health score
-
-Each open finding adds a weighted penalty: critical 10, high 5, medium 2, low 0.5, info 0.
-
-```
-health = 100 / (1 + penalty / 40)
+```bash
+cd backend && python -m pytest
+cd frontend && npm run build   # type-check and production build
 ```
 
-Suppressed findings do not count. The Overview shows the exact breakdown.
+The backend suite covers parsers, rules, redaction, the API's security guard, path
+safety, remediation and the CLI. Three symlink tests are skipped on systems that do
+not allow creating symlinks (typically Windows without Developer Mode).
 
-### Fixes
+### End-to-end tests
 
-Fixes are proposals. Each one shows a diff and does nothing until you click **Approve and apply**. Supported fixes are adding an empty placeholder (`NAME=`), renaming a declaration, and removing an earlier duplicate. Keyweft never invents a value. After a fix it keeps a backup you can undo, then re-scans.
-
-**Important:** fixes edit the in-browser copy only. Nothing is written to your disk, and edits are lost when you reload the page.
-
-### Suppressions
-
-Add a `keyweft.yml` to the project root:
-
-```yaml
-ignore:
-  - STRIPE_KEY  # consumed by app code outside the scan scope
+```bash
+cd frontend
+npx playwright install chromium   # once; or set PW_CHANNEL=msedge / chrome to use an installed browser
+npm run test:e2e
 ```
 
-Findings for that variable move to **suppressed** and show the reason. They stay reviewable under **Show suppressed** on the Findings screen.
+Playwright starts its own API (port 8775) and Vite dev server (port 5183), so a dev
+instance on the usual ports can keep running. Each run uses a new, empty data
+directory under the system temp folder; your real Keyweft data is never touched.
+The suite covers:
 
-### Secret redaction
+- the landing page: required copy, section anchors, FAQ, theme toggle, and that it makes
+  no requests to other hosts;
+- onboarding with the demo workspace through to the first finding;
+- remediation: the diff preview, approval required before writing, apply with automatic
+  rescan, and undo restoring the original file; ignoring and reopening a finding;
+- the overview, findings filters, the configuration map (graph and matrix) and every
+  sidebar page;
+- folder upload and local projects, including a folder outside `KEYWEFT_ALLOWED_ROOTS`
+  being refused. An uploaded `.env.production` holds fake secrets, generated at run time,
+  and the test checks that none of them appear in any page or any API response;
+- the API refusing state changes without the client header or from a foreign origin;
+- phone-sized layouts not scrolling sideways.
 
-A value is redacted when its variable name contains `SECRET`, `TOKEN`, `PASS`, `KEY`, `DSN` or `CRED`, when it is a URL with embedded credentials, or when it starts with a known token prefix (`sk_`, `ghp_`, `xox`). This is a heuristic and not proof either way, so treat it as a safety net rather than a guarantee.
+Tests run one at a time because they share a data directory. Failed runs keep a
+trace in `frontend/test-results/`; open it with `npx playwright show-trace <file>`.
 
-## What works and what doesn’t
+## Known limitations
 
-**Works**
-
-- File discovery and parsing for the formats above
-- Variable and reference extraction with default and required expression handling
-- All detection rules in the table, with evidence and line numbers
-- Explainable health score, scan history, suppressions, reviewable fixes with undo
-- Relationship graph and environment matrix
-
-**Known limits**
-
-- Multiline `.env` values are not handled.
-- Compose parsing is a line scanner, not a full YAML parser, so unusual formatting can be missed.
-- Suppression supports variable names only. There are no path exclusions, expiry dates or severity overrides yet.
-- Fixes never touch disk.
-- There are no automated tests yet.
-- The name “Keyweft” has not been checked for trademark or domain conflicts.
-
-**Not built yet**
-
-- CLI (`keyweft scan`), JSON and SARIF output, and CI exit codes
-- Git-aware drift tracking and pull request comparison
-- Backend and persistence, so history currently lives in memory
-- Custom policies, a command palette, and report export
-
-## Roadmap
-
-1. Extract the engine into a standalone module with a test suite covering parsing accuracy and false positives.
-2. Build the CLI on top of it, with JSON and SARIF output and configurable exit codes.
-3. Serve the UI locally from the CLI so it can read and write project files directly.
-4. Add Git history analysis and pull request baseline comparison.
-5. Add GitHub Actions and GitLab CI integration examples.
-
-## Project structure
-
-```
-index.html   the entire prototype: engine, UI, styles and sample workspace
-README.md
-```
-
-The engine is the `analyze()` function and the `p*` parsers inside the `<script>` block. The sample workspace is the `SAMPLE` object at the top of that block.
-
-## License
-
-Not yet chosen. Until a license is added, all rights are reserved by the author.
+- Kubernetes manifests, Helm charts, Terraform, Bazel and similar are not read.
+- Rename detection is heuristic. It reports a confidence and should be reviewed.
+- Source scanning uses patterns, not a language parser. Dynamic access such as
+  `process.env[name]` is counted and lowers confidence in "unused" findings rather than
+  being resolved.
+- Compose `extends`, profiles and multiple `-f` merges are not evaluated; each file is read on its own.
+- Automatic fixes cover two cases only: adding a Compose `environment` entry and adding an
+  empty template entry. Everything else is guidance.
+- The web app does not support `KEYWEFT_API_TOKEN` yet.
+- End-to-end tests run in Chromium-based browsers only. Firefox and Safari are not tested.
+- On Windows, very deep project or data paths can exceed the 260-character path limit.
+  Keep `KEYWEFT_DATA_DIR` short or enable long paths in Windows.
+- No independent security audit has been performed and Keyweft holds no certifications.

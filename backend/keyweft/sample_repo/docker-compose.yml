@@ -1,0 +1,51 @@
+services:
+  api:
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+        NODE_ENV: production
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      - APP_ENV=${APP_ENV}
+      - PORT=${PORT:-8080}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - DB_CONNECTION_URL=${DB_CONNECTION_URL}
+      - REDIS_URL=${REDIS_URL}
+      - STRIPE_API_KEY=${STRIPE_API_KEY:?Set STRIPE_API_KEY in .env}
+      - STRIPE_WEBHOOK_SECRET
+      - SMTP_HOST=${SMTP_HOST:-mailhog}
+      - SMTP_PORT=${SMTP_PORT:-1025}
+      - CORS_ORIGIN=${CORS_ORIGIN:-http://localhost:3000}
+      - SENTRY_DSN=${SENTRY_DSN}
+      - S3_BUCKET=${S3_BUCKET}
+      - FEATURE_NEW_CHECKOUT=${FEATURE_NEW_CHECKOUT:-false}
+      - OTEL_EXPORTER_ENDPOINT=${OTEL_EXPORTER_ENDPOINT:-http://otel-collector:4317}
+    depends_on:
+      - db
+      - redis
+
+  worker:
+    build: .
+    command: ["node", "dist/worker.js"]
+    environment:
+      - DB_CONNECTION_URL=${DB_CONNECTION_URL}
+      - REDIS_URL=${REDIS_URL}
+      - QUEUE_CONCURRENCY=${QUEUE_CONCURRENCY:?Set QUEUE_CONCURRENCY}
+    depends_on:
+      - redis
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+
+volumes:
+  pgdata:
