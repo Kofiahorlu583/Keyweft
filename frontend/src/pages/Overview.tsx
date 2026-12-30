@@ -62,7 +62,7 @@ export function Overview() {
             <Stat label="Health" value={data.health ?? '—'} help={HEALTH_HELP}
               tone={data.health == null ? undefined : data.health >= 85 ? 'var(--accent)' : data.health >= 60 ? 'var(--medium)' : 'var(--high)'}
               sub={`consistency ${s?.consistency ?? 0}% of variables`} />
-            <Stat label="Config files" value={s?.files ?? 0} sub={s?.source_files ? `+ ${s.source_files} source files` : 'env · compose · docker · ci'} />
+            <Stat label="Config files" value={s?.files ?? 0} sub={s?.source_files ? `+ ${s.source_files} source ${s.source_files === 1 ? 'file' : 'files'}` : 'env · compose · docker · ci'} />
             <Stat label="Variables" value={s?.variables ?? 0} sub={`${s?.baseline.join(', ') || 'no template'} baseline`} />
             <Stat label="Open findings" value={data.finding_counts.open} sub={`${data.finding_counts.resolved} resolved · ${data.finding_counts.ignored} ignored`} />
             <Stat label="Critical + high" value={data.open_by_severity.critical + data.open_by_severity.high}
@@ -72,7 +72,7 @@ export function Overview() {
 
           <div className="grid gap-4 xl:grid-cols-3">
             <div className="space-y-4 xl:col-span-2 min-w-0">
-              <Panel title="Health across scans" actions={<span className="text-[12px] text-fg-3">{data.trend.length} completed scans</span>} bodyClass="px-3 pb-2 pt-3">
+              <Panel title="Health across scans" actions={<span className="text-[12px] text-fg-3">{data.trend.length} completed {data.trend.length === 1 ? 'scan' : 'scans'}</span>} bodyClass="px-3 pb-2 pt-3">
                 {data.trend.length < 2 && <p className="px-1 pb-1 text-[12px] text-fg-3">The trend appears after the next scan.</p>}
                 <HealthLine points={data.trend.map((t) => ({ at: t.at, health: t.health, findings: t.findings }))} />
               </Panel>

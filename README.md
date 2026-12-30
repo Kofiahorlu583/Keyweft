@@ -1,16 +1,47 @@
 # Keyweft
 
+[![Checks](https://github.com/Kofiahorlu583/Keyweft/actions/workflows/security.yml/badge.svg)](https://github.com/Kofiahorlu583/Keyweft/actions/workflows/security.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Every variable. Every config. One consistent system.**
 
-Keyweft is a local-first developer tool that finds configuration drift. It reads your
-`.env` templates, Docker Compose files, Dockerfiles and CI pipelines together, maps
-where every variable is declared, passed and used, and reports where they disagree,
-before a deploy finds out.
+Someone renames `DATABASE_URL` in one file and not in another, and the deploy breaks.
+Keyweft reads your `.env` templates, Docker Compose files, Dockerfiles and CI pipelines
+together, and shows where they disagree before a deploy finds out.
 
-- **Static analysis only.** Nothing from a scanned repository is executed.
+![The configuration map in Keyweft: files as nodes, with dashed lines where shared variables have drifted](docs/images/map.png)
+
+> **Early version.** Keyweft has automated tests, but it has seen few real-world projects
+> so far. Expect some false alarms, and please [report them](#feedback).
+
 - **Runs on your machine.** The API listens on `127.0.0.1`; there is no telemetry and no external service.
+- **Static analysis only.** Nothing from a scanned repository is executed.
 - **Values are not stored.** Variable values are classified (empty, placeholder, set, secret-like) and discarded.
 - **Changes need approval.** Fixes are shown as a diff, need explicit approval, are backed up and can be undone.
+
+## Quick start
+
+You need Python 3.11 or newer. Install the command-line tool and scan a project:
+
+```bash
+pip install "git+https://github.com/Kofiahorlu583/Keyweft.git#subdirectory=backend"
+keyweft scan path/to/your/project
+```
+
+```text
+HIGH     DATABASE_URL is missing from Docker Compose
+         .env.example:9  [missing.compose]
+HIGH     DB_CONNECTION_URL is referenced in Compose but not declared in .env.example
+         docker-compose.yml:14  [orphaned.compose]
+```
+
+The scan only reads files. To use the web app shown here, see [Run it locally](#run-it-locally).
+
+| Every finding shows its evidence | Fixes are previewed before anything is written |
+| --- | --- |
+| ![A finding page with the affected files side by side](docs/images/finding.png) | ![A one-line change shown as a diff, waiting for approval](docs/images/fix.png) |
+
+The screenshots show the built-in demo project.
 
 ## Contents
 
@@ -19,7 +50,7 @@ before a deploy finds out.
 | `backend/` | Python package `keyweft`: parsers, rule engine, SQLite store, FastAPI app and CLI |
 | `backend/keyweft/sample_repo/` | The "Acme Orders API" demo repository used by onboarding and tests |
 | `frontend/` | React + TypeScript web app (Vite, Tailwind CSS v4) |
-| `docs/PRODUCT.md` | Positioning, personas, journeys, MVP scope and non-goals |
+| `docs/PRODUCT.md` | Who it is for, main journeys, scope and non-goals |
 | `docs/DESIGN.md` | Design tokens, the weft mark, typography and components |
 | `docs/ARCHITECTURE.md` | Components, data flow, rules, scoring and storage |
 | `docs/THREAT_MODEL.md` | Assets, trust boundaries, threats and mitigations |
@@ -29,11 +60,11 @@ before a deploy finds out.
 ## Requirements
 
 - Python 3.11 or newer (developed and tested on 3.14)
-- Node.js 20 or newer, for the web app
+- Node.js 20.19+ or 22.12+, for the web app
 
 ## Run it locally
 
-Install the backend and its test dependencies (a virtual environment is recommended):
+Clone the repository, then install the backend and its test dependencies (a virtual environment is recommended):
 
 ```bash
 cd backend
@@ -177,3 +208,16 @@ trace in `frontend/test-results/`; open it with `npx playwright show-trace <file
 - On Windows, very deep project or data paths can exceed the 260-character path limit.
   Keep `KEYWEFT_DATA_DIR` short or enable long paths in Windows.
 - No independent security audit has been performed and Keyweft holds no certifications.
+
+## Feedback
+
+Bug reports and false alarms are welcome in
+[Issues](https://github.com/Kofiahorlu583/Keyweft/issues). Include the rule name (for
+example `missing.compose`) and a small made-up example that shows the problem.
+
+**Never paste a real `.env` file or secret into an issue.** For security problems, follow
+[SECURITY.md](SECURITY.md) instead.
+
+## License
+
+[MIT](LICENSE)

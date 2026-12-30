@@ -212,7 +212,7 @@ def build_graph(ctx: Context, findings: list[Finding]) -> dict:
     if ctx.code:
         mentions["(application code)"] = {n: {"references"} for n in code_names}
         nodes.append({"id": "(application code)", "kind": "source", "layer": "code", "role": "",
-                      "label": f"Application code ({len(ctx.code)} files)", "path": "", "variables": len(code_names),
+                      "label": f"Application code ({len(ctx.code)} file{'' if len(ctx.code) == 1 else 's'})", "path": "", "variables": len(code_names),
                       "findings": 0, "max_severity": None, "services": [], "jobs": []})
     edges = []
     ids = [n["id"] for n in nodes]
