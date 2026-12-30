@@ -19,7 +19,10 @@ def missing_in_compose(ctx: Context) -> dict[str, dict]:
     """
     if not ctx.compose or not ctx.baseline:
         return {}
+    if not _compose_runs_the_app(ctx):
+        return {}
     mentions = compose_mentions(ctx)
+    expected = {d.name for r in ctx.runtime_baseline() for d in r.declarations}
     docker_env = ctx.decls(ctx.dockerfiles, {"dockerfile_env"})
     docker_arg = ctx.decls(ctx.dockerfiles, {"dockerfile_arg"})
     ci_refs = ctx.refs(ctx.ci)
@@ -27,7 +30,7 @@ def missing_in_compose(ctx: Context) -> dict[str, dict]:
     code = ctx.code_refs()
     out: dict[str, dict] = {}
     for name, decls in ctx.documented.items():
-        if name in mentions or ctx.is_builtin(name):
+        if name in mentions or name not in expected or ctx.is_builtin(name):
             continue
         if ctx.env_file_coverage(name):
             continue
@@ -39,6 +42,21 @@ def missing_in_compose(ctx: Context) -> dict[str, dict]:
         ci_seen = [x.location for x in ci_refs.get(name, [])] + [x.location for x in ci_decls.get(name, [])]
         out[name] = {"decls": decls, "code": code.get(name, []), "ci": ci_seen}
     return out
+
+
+def _compose_runs_the_app(ctx: Context) -> bool:
+    """False when Compose only starts ready-made images that share no variable
+    with the template, such as a database for local development. The
+    application then runs outside Compose and gets its variables elsewhere."""
+    for c in ctx.compose:
+        if any(r.name in ctx.documented for r in c.references):
+            return True
+        for svc in c.facts.get("services", []):
+            if svc.get("build") or svc.get("env_files") or not svc.get("image"):
+                return True
+            if any(k["name"] in ctx.documented for k in svc.get("env_keys", [])):
+                return True
+    return False
 
 
 def _pick_service(ctx: Context) -> tuple[str, dict] | None:
@@ -74,7 +92,9 @@ def rule_missing_compose(ctx: Context) -> list[Finding]:
         code_refs = info["code"]
         secret = any(d.is_secret_like for d in decls)
         ci_locs = info["ci"]
-        sev = Severity.HIGH if (secret or code_refs) else Severity.MEDIUM
+        # Without a secret-like name, a read in code or a value in CI, nothing
+        # says the variable is required; many templates list optional settings.
+        sev = Severity.HIGH if (secret or code_refs) else Severity.MEDIUM if ci_locs else Severity.LOW
         ev = [Evidence("Declared in template", d.location, f"value: {d.value_state.value}") for d in decls]
         ev.append(Evidence("No reference in Compose", Location(compose_path, 0),
                            "No ${" + name + "} interpolation, environment entry or covering env_file"))
@@ -120,11 +140,20 @@ def rule_missing_production(ctx: Context) -> list[Finding]:
     for envr in ctx.env_files + ctx.locals:
         names = {d.name for d in envr.declarations}
         env_name = envr.file.env_name or "local"
-        for name, decls in sorted(ctx.documented.items()):
+        prodlike = env_name in ("production", "prod", "staging", "stage")
+        template = ctx.template_for(envr)
+        wanted: dict[str, list] = {}
+        for d in template.declarations if template else []:
+            wanted.setdefault(d.name, []).append(d)
+        # A file that sets only a few of the template's names is a set of
+        # overrides (typical for .env.test), not a copy that fell behind.
+        overlap = len(names & set(wanted)) / len(wanted) if wanted else 0.0
+        if overlap < (0.25 if prodlike else 0.5):
+            wanted = {}
+        for name, decls in sorted(wanted.items()):
             if name in names:
                 continue
             secret = any(d.is_secret_like for d in decls)
-            prodlike = env_name in ("production", "prod", "staging", "stage")
             sev = Severity.HIGH if (prodlike and secret) else Severity.MEDIUM if prodlike else Severity.LOW
             out.append(Finding(
                 rule="cross_file.environment_missing", category="cross_file", severity=sev,
@@ -140,7 +169,7 @@ def rule_missing_production(ctx: Context) -> list[Finding]:
                 environment=env_name,
             ))
         for d in envr.declarations:
-            if d.name in ctx.documented or ctx.is_builtin(d.name):
+            if d.name in ctx.documented or d.name in ctx.commented or ctx.is_builtin(d.name):
                 continue
             out.append(Finding(
                 rule="cross_file.environment_undocumented", category="cross_file", severity=Severity.LOW,

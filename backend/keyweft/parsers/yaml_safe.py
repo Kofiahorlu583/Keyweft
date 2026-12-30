@@ -91,6 +91,11 @@ def items(node: Node | None, _depth: int = 0) -> Iterator[tuple[str, Node, Node]
             yield key, k, v
 
 
+def own_keys(node: Node | None) -> set[int]:
+    """ids of the key nodes written directly in this mapping, not merged in with ``<<``."""
+    return {id(k) for k, _v in node.value} if isinstance(node, MappingNode) else set()
+
+
 def get(node: Node | None, key: str) -> Node | None:
     found = None
     for k, _kn, v in items(node):

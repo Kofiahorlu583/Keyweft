@@ -91,6 +91,7 @@ class Declaration:
     preview: str | None = None     # redacted, short, only for non-sensitive template values
     value_fp: str | None = None    # short keyed hash for equality checks (never reversible to value)
     scope: str = ""                # dotenv environment name (example, production) or service/job
+    block: str = ""                # the mapping that holds it; "merged" when it came in through a YAML merge key
     is_secret_like: bool = False
 
 

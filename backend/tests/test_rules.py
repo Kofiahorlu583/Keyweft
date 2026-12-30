@@ -60,7 +60,7 @@ services:
     assert o["REQ"].severity == Severity.HIGH
     assert o["PLAIN"].severity == Severity.MEDIUM
     assert o["DEF"].severity == Severity.INFO and "has-default" in o["DEF"].tags
-    assert o["PASS"].severity == Severity.MEDIUM
+    assert o["PASS"].severity == Severity.LOW
     assert "ALT" not in o and "A" not in o
 
 
@@ -269,3 +269,122 @@ def test_sample_repo_expected_findings(sample_copy, scan):
     }
     assert expected <= rules, expected - rules
     assert out.summary["parse_errors"] == 0
+
+
+# --- False alarms found by scanning real public projects ------------------
+def _workflow(run: str, extra: str = "") -> str:
+    body = "\n".join("          " + line for line in run.splitlines())
+    return ("on: push\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n" + extra
+            + "    steps:\n      - run: |\n" + body + "\n")
+
+
+def _ci_missing(project, scan, workflow, **files):
+    base = {".env.example": "A=\n", "docker-compose.yml": "services:\n  api:\n    environment:\n      - A=${A:?}\n",
+            ".github/workflows/d.yml": workflow}
+    base.update({k.replace("__", "/"): v for k, v in files.items()})
+    return {f.variable for f in rules_of(scan(project(base)), "ci.compose_input_missing")}
+
+
+def test_image_build_is_not_a_compose_run(project, scan):
+    assert _ci_missing(project, scan, _workflow("docker build -t app .\ndocker push app")) == set()
+
+
+def test_compose_run_still_needs_its_inputs(project, scan):
+    assert _ci_missing(project, scan, _workflow("docker compose up -d")) == {"A"}
+
+
+def test_compose_version_check_needs_nothing(project, scan):
+    assert _ci_missing(project, scan, _workflow("docker compose version")) == set()
+
+
+def test_ci_inputs_from_script_and_env_file(project, scan):
+    assert _ci_missing(project, scan, _workflow("export A=1\ndocker compose up")) == set()
+    assert _ci_missing(project, scan, _workflow('echo "A=1" >> $GITHUB_ENV\ndocker compose up')) == set()
+    assert _ci_missing(project, scan, _workflow("cp .env.example .env\ndocker compose up")) == set()
+
+
+def test_ci_committed_env_beside_compose_counts(project, scan):
+    root = project({".env.example": "A=\n", ".env": "A=1\n", "docker-compose.yml":
+                    "services:\n  api:\n    environment:\n      - A=${A:?}\n      - B=${B:?}\n",
+                    ".github/workflows/d.yml": _workflow("docker compose up")})
+    assert {f.variable for f in rules_of(scan(root), "ci.compose_input_missing")} == {"B"}
+
+
+def test_ci_reads_only_the_named_compose_file(project, scan):
+    root = project({".env.example": "A=\nB=\n",
+                    "docker-compose.yml": "services:\n  api:\n    environment:\n      - A=${A:?}\n",
+                    "deploy/prod.yml": "x: 1\n",
+                    "deploy/docker-compose.prod.yml": "services:\n  api:\n    environment:\n      - B=${B:?}\n",
+                    ".github/workflows/d.yml": _workflow("docker compose -f deploy/docker-compose.prod.yml up")})
+    assert {f.variable for f in rules_of(scan(root), "ci.compose_input_missing")} == {"B"}
+
+
+def test_same_env_name_in_two_steps_is_not_a_duplicate(project, scan):
+    steps = "".join(f"      - run: echo {i}\n        env:\n          TOKEN_X: v{i}\n" for i in (1, 2))
+    root = project({".github/workflows/d.yml": "on: push\njobs:\n  j:\n    runs-on: x\n    steps:\n" + steps})
+    assert rules_of(scan(root), "duplicate.declaration") == []
+
+
+def test_yaml_merge_override_is_not_a_duplicate(project, scan):
+    root = project({".env.example": "X=\n", "docker-compose.yml": """
+x-env: &env
+  MODE: a
+services:
+  api:
+    image: app
+    environment:
+      <<: *env
+      MODE: b
+  bad:
+    image: app
+    environment:
+      TWICE: a
+      TWICE: b
+"""})
+    assert {f.variable for f in rules_of(scan(root), "duplicate.declaration")} == {"TWICE"}
+
+
+def test_supporting_services_do_not_need_the_app_variables(project, scan):
+    root = project({".env.example": BASE_TEMPLATE,
+                    "docker-compose.yml": "services:\n  redis:\n    image: redis\n    ports: ['6379:6379']\n"})
+    assert rules_of(scan(root), "missing.compose") == []
+
+
+def test_partial_environment_file_is_not_drift(project, scan):
+    template = "".join(f"V{i}=\n" for i in range(10))
+    root = project({".env.example": template, ".env.test": "V1=x\nV2=x\n",
+                    ".env.production": "".join(f"V{i}=x\n" for i in range(9))})
+    miss = rules_of(scan(root), "cross_file.environment_missing")
+    assert [(f.variable, f.environment) for f in miss] == [("V9", "production")]
+
+
+def test_commented_template_line_is_documentation(project, scan):
+    root = project({".env.example": "A=\n# OPT=\n# REQ=\n", ".env.production": "A=1\nOPT=1\nNEW=1\n",
+                    "docker-compose.yml": "services:\n  api:\n    environment:\n      - A=${A}\n"
+                                          "      - OPT=${OPT}\n      - REQ=${REQ:?}\n"})
+    out = scan(root)
+    assert set(by_var(out, "cross_file.environment_undocumented")) == {"NEW"}
+    assert set(by_var(out, "orphaned.compose")) == {"REQ"}
+
+
+def test_ci_env_set_at_run_time_or_named_like_env(project, scan):
+    root = project({".github/workflows/d.yml": _workflow(
+        'echo "PAIR=x" >> $GITHUB_ENV\necho ${{ env.PAIR }} ${{ steps.setup-env.outputs.y }} ${{ env.LOST }}')})
+    assert set(by_var(scan(root), "orphaned.ci_env")) == {"LOST"}
+
+
+def test_rename_needs_more_than_a_shared_word(project, scan):
+    assert similarity("S3_ACCESS_KEY", "LINEAR_ACCESS_KEY") is None
+    root = project({".env.example": "DATABASE_URL=\n", ".github/workflows/d.yml": _workflow(
+        "echo hi", "    env:\n      DUMMY_DATABASE_URL: x\n      TEST_DATABASE_NAME: y\n")})
+    assert rules_of(scan(root), "renamed.suspected") == []
+
+
+def test_script_patterns_stay_fast_on_hostile_input():
+    import time
+
+    from keyweft.parsers.ci import ShellFacts
+    start = time.perf_counter()
+    for text in (">a" * 20000, "\n" * 20000, "docker compose " * 5000, "docker compose " + ' -f "' * 5000, "> x.en" * 5000):
+        ShellFacts().read(text)
+    assert time.perf_counter() - start < 3

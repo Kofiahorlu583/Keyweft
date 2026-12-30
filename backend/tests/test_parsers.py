@@ -204,7 +204,7 @@ def test_github_actions_extraction():
     assert {("secrets", "DATABASE_URL"), ("vars", "SOMETHING"), ("env", "MISSING")} <= exprs
     shell = {r.name for r in res.references if r.form == RefForm.SHELL}
     assert shell == {"CUSTOM_THING"}  # GITHUB_SHA is builtin
-    assert res.facts["jobs"][0]["runs_docker"] is True
+    assert len(res.facts["jobs"][0]["compose"]) == 1
     curl = next(r for r in res.references if r.name == "MISSING")
     assert curl.location.line == 18
 
@@ -229,7 +229,7 @@ build:
     assert {d.name for d in res.declarations} == {"GLOBAL_X", "WITH_DESC", "JOB_VAR"}
     refs = {r.name for r in res.references}
     assert {"NPM_TOKEN", "DEPLOY_ENABLED"} <= refs and "CI_COMMIT_SHA" not in refs
-    assert res.facts["jobs"][0]["runs_docker"]
+    assert res.facts["jobs"][0]["compose"] == []  # an image build is not a Compose run
 
 
 # ---------------------------------------------------------------- source

@@ -24,6 +24,9 @@ def orphaned_compose_names(ctx: Context) -> dict[str, list]:
     for name, refs in ctx.refs(ctx.compose).items():
         if name in ctx.documented or ctx.is_builtin(name):
             continue
+        # A commented-out template line documents an optional setting, but not one Compose insists on.
+        if name in ctx.commented and all(r.form != RefForm.REQUIRED for r in refs):
+            continue
         refs = [r for r in refs if r.form != RefForm.ALTERNATE]
         if refs:
             out[name] = refs
@@ -41,7 +44,7 @@ def rule_orphaned_compose(ctx: Context) -> list[Finding]:
         elif RefForm.PLAIN in forms:
             sev, strongest = (Severity.HIGH if secret else Severity.MEDIUM), RefForm.PLAIN
         elif RefForm.PASSTHROUGH in forms:
-            sev, strongest = Severity.MEDIUM, RefForm.PASSTHROUGH
+            sev, strongest = Severity.LOW, RefForm.PASSTHROUGH
         else:
             sev, strongest = Severity.INFO, RefForm.DEFAULT
         ev = [Evidence(f"Referenced ({r.form.value})", r.location, r.location.context) for r in refs]
@@ -55,6 +58,9 @@ def rule_orphaned_compose(ctx: Context) -> list[Finding]:
         else:
             title = f"{name} is referenced in Compose but not declared in {tmpl}"
             impact = ("Compose will fail to start." if strongest == RefForm.REQUIRED else
+                      "The variable is left out of the container unless the host sets it. That is often "
+                      "intended for optional settings, but nobody can discover it."
+                      if strongest == RefForm.PASSTHROUGH else
                       "The service starts with an empty value, a classic \"works on my machine\" failure.")
         out.append(Finding(
             rule="orphaned.compose", category="orphaned", severity=sev, title=title, variable=name,
@@ -77,7 +83,7 @@ def rule_orphaned_ci_env(ctx: Context) -> list[Finding]:
     for r in ctx.ci:
         if r.facts.get("ci") != "github":
             continue
-        declared = {d.name for d in r.declarations}
+        declared = {d.name for d in r.declarations} | set(r.facts.get("exported", []))
         missing: dict[str, list] = defaultdict(list)
         for ref in r.references:
             if ref.form == RefForm.EXPRESSION and ref.namespace == "env" and ref.name not in declared \
@@ -89,7 +95,8 @@ def rule_orphaned_ci_env(ctx: Context) -> list[Finding]:
                 title=f"Workflow reads env.{name}, but nothing in the workflow sets it",
                 variable=name,
                 explanation=f"`${{{{ env.{name} }}}}` resolves against env blocks at the workflow, job or step "
-                            f"level. None of them in {r.file.path} declares {name}.",
+                            f"level. None of them in {r.file.path} declares {name}, and no "
+                            f"script there writes it to GITHUB_ENV. An action the workflow uses could still set it.",
                 impact="The expression evaluates to an empty string, silently.",
                 remediation=f"Add {name} to an env block (for example `{name}: ${{{{ secrets.{name} }}}}`), "
                             f"or use `secrets.{name}` / `vars.{name}` directly.",

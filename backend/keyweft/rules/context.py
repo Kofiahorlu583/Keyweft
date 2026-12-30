@@ -8,6 +8,7 @@ import posixpath
 from collections import defaultdict
 from dataclasses import dataclass, field
 
+from ..discovery import TEMPLATE_SUFFIXES
 from ..models import Declaration, FileKind, ParseResult, Reference, RefForm
 from ..parsers.ci import is_ci_builtin
 from ..parsers.dockerfile import PREDEFINED_ARGS
@@ -35,6 +36,8 @@ class Context:
         self.baseline = self.templates or self.locals
         self.baseline_is_template = bool(self.templates)
         self.documented: dict[str, list[Declaration]] = defaultdict(list)
+        # Optional settings a baseline file shows only as a comment ("# SMTP_HOST=").
+        self.commented: set[str] = {n for r in self.baseline for n in r.facts.get("commented", ())}
         for r in self.baseline:
             for d in r.declarations:
                 self.documented[d.name].append(d)
@@ -84,6 +87,43 @@ class Context:
                 elif any(d.name == name for d in target.declarations):
                     out.append((use.service, use.path))
         return out
+
+    @staticmethod
+    def template_target(r: ParseResult) -> str:
+        """The environment a template is for: '' for .env.example, 'test' for .env.test.example."""
+        parts = posixpath.basename(r.file.path).lower().strip(".").split(".")
+        return "-".join(p for p in parts if p and p != "env" and p not in TEMPLATE_SUFFIXES)
+
+    def runtime_baseline(self) -> list[ParseResult]:
+        """The baseline files that describe what a Compose deployment needs.
+
+        Templates for tests, and templates of packages that hold no Compose
+        file, are left out. A general template wins over a production one, and
+        that wins over templates for other setups.
+        """
+        dirs = {posixpath.dirname(c.file.path) for c in self.compose}
+
+        def covers(r: ParseResult) -> bool:
+            d = posixpath.dirname(r.file.path)
+            return not d or any(x == d or x.startswith(d + "/") for x in dirs)
+
+        files = [r for r in self.baseline if covers(r)] or self.baseline
+        if not self.baseline_is_template:
+            return files
+        for group in ([r for r in files if not self.template_target(r)],
+                      [r for r in files if self.template_target(r).startswith("prod")]):
+            if group:
+                return group
+        return [r for r in files if "test" not in self.template_target(r)]
+
+    def template_for(self, r: ParseResult) -> ParseResult | None:
+        """The template next to an environment file: its own if there is one, else the general one."""
+        here = [t for t in self.templates if posixpath.dirname(t.file.path) == posixpath.dirname(r.file.path)]
+        for want in (r.file.env_name, "", "production"):
+            for t in here:
+                if self.template_target(t) == want:
+                    return t
+        return None
 
     def baseline_paths(self) -> list[str]:
         return [r.file.path for r in self.baseline]

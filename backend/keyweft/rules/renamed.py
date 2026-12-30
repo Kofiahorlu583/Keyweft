@@ -22,10 +22,9 @@ def rule_renamed(ctx: Context) -> list[Finding]:
     orphans = orphaned_compose_names(ctx)
     missing = missing_in_compose(ctx)
     for new, refs in orphans.items():
-        for old in missing:
-            sim = similarity(old, new)
-            if not sim or sim.score < THRESHOLD:
-                continue
+        # A name can only have been renamed from one other name: keep the closest.
+        scored = [(s.score, old, s) for old in missing if (s := similarity(old, new)) and s.score >= THRESHOLD]
+        for _score, old, sim in sorted(scored, key=lambda t: (-t[0], t[1]))[:1]:
             decl = ctx.documented[old][0]
             seen[(old, new)] = _finding(old, new, sim.score, sim.explain(),
                                 [Evidence(f"{old} declared in template", decl.location),
@@ -35,7 +34,9 @@ def rule_renamed(ctx: Context) -> list[Finding]:
                                 [decl.location, *[r.location for r in refs]])
             out.append(seen[(old, new)])
 
-    # 2) CI: env names declared in workflows that are not documented.
+    # 2) CI: env names declared in workflows that are not documented. Workflows
+    # hold many names of their own, so a similar name is not enough: the value
+    # must read the old name, or the two must differ by a misspelling.
     for r in ctx.ci:
         names_by_scope: dict[str, set[str]] = {}
         for d in r.declarations:
@@ -44,7 +45,7 @@ def rule_renamed(ctx: Context) -> list[Finding]:
         for d in r.declarations:
             ci_names = names_by_scope.get(d.scope, set()) | wf_names
             new = d.name
-            if new in ctx.documented or ctx.is_builtin(new):
+            if new in ctx.documented or new in ctx.commented or ctx.is_builtin(new):
                 continue
             # Value evidence: DB_CONNECTION_URL: ${{ secrets.DATABASE_URL }}
             evid_old = None
@@ -64,7 +65,11 @@ def rule_renamed(ctx: Context) -> list[Finding]:
                         f.affected_files = sorted(set(f.affected_files) | {d.location.file})
                         f.confidence = min(0.97, round((f.confidence or 0) + 0.2, 3))
                     continue
+                if new.endswith("_" + old) or new.startswith(old + "_"):
+                    continue  # a deliberate prefix or suffix, e.g. DUMMY_DATABASE_URL
                 sim = similarity(old, new)
+                if evid_old != old and not (sim and sim.typo):
+                    continue
                 score = sim.score if sim else 0.0
                 bonus = 0.25 if evid_old == old else 0.0
                 if score + bonus < THRESHOLD or (sim is None and not bonus):

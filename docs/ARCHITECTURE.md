@@ -82,8 +82,8 @@ polling; a cancel flag is checked between files and between rules.
 
 | Rule | Category | Default severity |
 | --- | --- | --- |
-| `missing.compose` | missing | High if secret-like or read by code, else Medium |
-| `orphaned.compose` | orphaned | `${X:?}` High; `${X}` High if secret-like else Medium; passthrough Medium; with a default Info |
+| `missing.compose` | missing | High if secret-like or read by code, Medium if CI sets it, else Low |
+| `orphaned.compose` | orphaned | `${X:?}` High; `${X}` High if secret-like else Medium; passthrough Low; with a default Info |
 | `orphaned.ci_env` | ci | Medium |
 | `renamed.suspected` | renamed | Medium, with confidence |
 | `unused.confirmed` | unused | Low (confidence 0.9, or 0.6 when dynamic lookups exist) |
@@ -100,13 +100,36 @@ polling; a cancel flag is checked between files and between rules.
 
 Severities can be checked against the rule code in `backend/keyweft/rules/`.
 
+### What is deliberately not reported
+
+These rules were tuned by scanning the configuration files of 12 public projects and checking
+the results by hand.
+
+- `ci.compose_input_missing` looks only at jobs that run `docker compose`, and only at the files
+  that call reads (`-f`, or the default names in its working directory). Image builds do not
+  count. Names from a committed `.env`, from the script itself or from `$GITHUB_ENV` count as
+  provided. Jobs that write or choose an env file are skipped, since its contents are unknown.
+- `missing.compose` is skipped when Compose only starts supporting images such as a database.
+- `cross_file.environment_missing` compares a file with the template in its own folder, and only
+  when the file already holds at least half of that template (a quarter for production and
+  staging). Shorter files are treated as overrides.
+- `duplicate.declaration` ignores YAML merge overrides and separate CI steps.
+- A template line such as `# SMTP_HOST=` counts as documentation, unless Compose requires the
+  variable with `${X:?}`.
+
+The cost is that some real drift is missed: a production file with under a quarter of the
+template's names is not compared, for example.
+
 ### Rename detection
 
 Candidates are pairs where one name lost its declaration or references and another appeared.
 Names are split into tokens, common abbreviations are expanded (`DB`↔`DATABASE`,
 `CONN`↔`CONNECTION`, ...), and generic tokens (`URL`, `HOST`, `KEY`, ...) count for less.
 The score combines token overlap with sequence similarity; pairs under 0.60 are dropped,
-and near-identical names (similarity ≥ 0.88) are treated as likely typos. A CI mapping such
+and names that differ by a letter or two in one word are treated as likely typos. Two names that
+each carry their own distinctive word (`S3_ACCESS_KEY`, `LINEAR_ACCESS_KEY`) never match, and a
+new name is paired only with its closest candidate. In CI, a similar name alone is not enough:
+the value must read the old name, or the names must differ by a typo. A CI mapping such
 as `DB_CONNECTION_URL: ${{ secrets.DATABASE_URL }}` adds 0.25 (0.2 when merged into an
 existing finding, capped at 0.97). Confidence is always shown.
 

@@ -18,6 +18,8 @@ from ..redaction import classify_value, is_sensitive_name, safe_preview, value_f
 from .interpolation import find_interpolations
 
 KEY_RE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_.\-]*)\s*(=)?\s*(.*)$")
+# An optional setting shown in a template as a comment, e.g. "# SMTP_HOST=". Only the name is kept.
+COMMENTED_RE = re.compile(r"^\s*#+\s*(?:export\s+)?([A-Z_][A-Z0-9_]*)=")
 MAX_MULTILINE = 200
 
 
@@ -25,6 +27,8 @@ def parse_dotenv(sf: SourceFile, text: str) -> ParseResult:
     res = ParseResult(file=sf)
     is_template = sf.role == "template"
     lines = text.splitlines()
+    commented: set[str] = set()
+    res.facts["commented"] = commented
     i = 0
     while i < len(lines):
         raw_line = lines[i]
@@ -32,6 +36,9 @@ def parse_dotenv(sf: SourceFile, text: str) -> ParseResult:
         i += 1
         stripped = raw_line.strip()
         if not stripped or stripped.startswith("#"):
+            c = COMMENTED_RE.match(raw_line)
+            if c:
+                commented.add(c.group(1))
             continue
         m = KEY_RE.match(raw_line)
         if not m:

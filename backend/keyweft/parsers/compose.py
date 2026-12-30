@@ -71,7 +71,7 @@ def parse_compose(sf: SourceFile, text: str, limits: ScanLimits) -> ParseResult:
 
     for svc_name, svc_key, svc in Y.items(services):
         meta = {"name": svc_name, "line": Y.line_of(svc_key), "environment_line": None,
-                "environment_style": None, "env_keys": [], "build": None, "env_files": []}
+                "environment_style": None, "env_keys": [], "build": None, "image": None, "env_files": []}
         ctx = f"service {svc_name}"
         if not Y.is_map(svc):
             res.issues.append(ParseIssue(sf.path, Y.line_of(svc_key), f"Service '{svc_name}' is not a mapping."))
@@ -90,6 +90,8 @@ def parse_compose(sf: SourceFile, text: str, limits: ScanLimits) -> ParseResult:
                 meta["build"] = _parse_build(sf, res, val, svc_name, ctx, base_dir, add_ref)
                 interp_node(val, svc_name, ctx)
             else:
+                if key == "image":
+                    meta["image"] = Y.scalar(val)
                 interp_node(val, svc_name, ctx)
         services_meta.append(meta)
 
@@ -119,28 +121,29 @@ def _parse_environment(sf, res, val, svc, ctx, meta, add_ref) -> None:
             _declare(sf, res, name, value if has_eq else None, line, svc, ctx, add_ref)
     elif isinstance(val, MappingNode):
         meta["environment_style"] = "map"
+        own = Y.own_keys(val)
         for name, kn, vn in Y.items(val):
             line = Y.line_of(kn)
             value = Y.scalar(vn)
             if isinstance(vn, ScalarNode) and vn.tag.endswith(":null") and vn.value in ("", "~", "null", "Null", "NULL"):
                 value = None
             meta["env_keys"].append({"name": name, "line": line})
-            _declare(sf, res, name, value, line, svc, ctx, add_ref)
+            _declare(sf, res, name, value, line, svc, ctx, add_ref, "" if id(kn) in own else "merged")
     elif isinstance(val, ScalarNode) and val.value:
         res.issues.append(ParseIssue(sf.path, Y.line_of(val), f"'environment' of service '{svc}' should be a list or mapping."))
 
 
-def _declare(sf, res, name, value, line, svc, ctx, add_ref) -> None:
+def _declare(sf, res, name, value, line, svc, ctx, add_ref, block: str = "") -> None:
     if value is None:
         # `- KEY` / `KEY:` → value copied from the host environment.
         res.declarations.append(Declaration(name, Location(sf.path, line, ctx), "compose_env",
-                                            ValueState.INTERPOLATED, scope=svc,
+                                            ValueState.INTERPOLATED, scope=svc, block=block,
                                             is_secret_like=is_sensitive_name(name)))
         add_ref(name, line, RefForm.PASSTHROUGH, False, svc, ctx)
         return
     state = classify_value(name, value)
     res.declarations.append(Declaration(name, Location(sf.path, line, ctx), "compose_env", state,
-                                        value_fp=value_fingerprint(value), scope=svc,
+                                        value_fp=value_fingerprint(value), scope=svc, block=block,
                                         is_secret_like=is_sensitive_name(name)))
     for it in find_interpolations(value):
         add_ref(it.name, line, it.form, it.has_default, svc, ctx)

@@ -4,8 +4,11 @@ Deliberately conservative. Two names count as a possible rename only when:
 
 1. they share at least one *distinctive* token (``DATABASE``, ``STRIPE``),
    not just a generic one (``URL``, ``KEY``, ``HOST``), **or** they are
-   near-identical strings (likely a typo); and
-2. the combined score reaches the threshold.
+   near-identical strings (likely a typo);
+2. the combined score reaches the threshold; and
+3. the names do not each carry a distinctive word the other lacks
+   (``S3_ACCESS_KEY`` and ``LINEAR_ACCESS_KEY`` are different things), unless
+   that word is a misspelling.
 
 The score is: 0.55 × token Jaccard (after abbreviation normalisation)
 + 0.35 × character sequence ratio + 0.10 if they share a type suffix.
@@ -50,6 +53,7 @@ class Similarity:
     shared: list[str]
     distinctive: list[str]
     same_suffix: bool
+    typo: bool = False      # one word differs, by a letter or two
 
     def explain(self) -> str:
         parts = [f"shared tokens: {', '.join(self.shared) or 'none'}",
@@ -71,10 +75,15 @@ def similarity(a: str, b: str) -> Similarity | None:
     jac = len(sa & sb) / len(sa | sb)
     seq = difflib.SequenceMatcher(None, "_".join(ta), "_".join(tb)).ratio()
     same_suffix = ta[-1] == tb[-1] and ta[-1] in TYPE_SUFFIXES
-    typo = seq >= 0.88 and abs(len(a) - len(b)) <= 3
+    changed = [(x, y) for x, y in zip(ta, tb) if x != y]
+    typo = (len(ta) == len(tb) and len(changed) == 1 and abs(len(a) - len(b)) <= 2
+            and min(len(changed[0][0]), len(changed[0][1])) >= 4
+            and difflib.SequenceMatcher(None, *changed[0]).ratio() >= 0.8)
     if not distinctive and not typo:
+        return None
+    if not typo and (sa - sb - GENERIC) and (sb - sa - GENERIC):
         return None
     score = 0.55 * jac + 0.35 * seq + (0.10 if same_suffix else 0.0)
     if typo:
         score = max(score, 0.5 + 0.45 * seq)
-    return Similarity(round(min(score, 0.95), 3), jac, seq, shared, distinctive, same_suffix)
+    return Similarity(round(min(score, 0.95), 3), jac, seq, shared, distinctive, same_suffix, typo)

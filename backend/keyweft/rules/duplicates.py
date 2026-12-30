@@ -10,11 +10,15 @@ from .context import Context
 def rule_duplicates(ctx: Context) -> list[Finding]:
     out: list[Finding] = []
     for r in ctx.results:
-        groups: dict[tuple[str, str, str], list] = defaultdict(list)
+        groups: dict[tuple[str, str, str, str], list] = defaultdict(list)
         for d in r.declarations:
-            if d.kind in ("dotenv", "compose_env", "ci_env", "build_arg"):
-                groups[(d.name, d.kind, d.scope)].append(d)
-        for (name, kind, scope), ds in sorted(groups.items()):
+            # Overriding a merged-in key is what YAML merges are for, and every
+            # CI step has its own env block, so neither is a duplicate.
+            if d.kind in ("dotenv", "compose_env", "ci_env", "build_arg") and d.block != "merged":
+                group = groups[(d.name, d.kind, d.scope, d.block)]
+                if all(x.location.line != d.location.line for x in group):
+                    group.append(d)
+        for (name, kind, scope, _block), ds in sorted(groups.items()):
             if len(ds) < 2:
                 continue
             fps = {d.value_fp for d in ds}
