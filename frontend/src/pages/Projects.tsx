@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../components/AppShell'
 import { Badge, Button, Dialog, Empty, ErrorNote, Field, inputCls, Loading, Segmented, Toggle } from '../components/ui'
 import { api, ApiError, type Project } from '../lib/api'
-import { ago, bytes, cx, fileRoleLabel } from '../lib/format'
+import { ago, bytes, cx, fileRoleLabel, plural } from '../lib/format'
 import { useApp } from '../lib/state'
 
 /** Mirrors backend discovery.classify so only supported files ever leave the browser. */
@@ -56,21 +56,26 @@ export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: ()
 
   const create = async () => {
     setErr(null); setBusy(true)
+    let pending: Project | null = null
     try {
       const exclude = globs.split(',').map((s) => s.trim()).filter(Boolean)
       const p = await api.createProject({ name: name.trim(), source_type: source, path: source === 'local' ? path.trim() : undefined, include_source: includeSource, exclude_globs: exclude })
+      pending = p
       if (source === 'upload') {
         const fd = new FormData()
         files.forEach((f) => { fd.append('files', f.file, f.file.name); fd.append('paths', f.rel) })
         const r = await api.upload(p.id, fd)
-        if (r.rejected.length) toast({ tone: 'info', title: `${r.rejected.length} files rejected`, body: r.rejected.slice(0, 3).map((x) => `${x.path}: ${x.reason}`).join(' · ') })
+        if (r.rejected.length) toast({ tone: 'info', title: `${plural(r.rejected.length, 'file')} rejected`, body: r.rejected.slice(0, 3).map((x) => `${x.path}: ${x.reason}`).join(' · ') })
       }
+      pending = null
       setCreated(p)
       setDisc(await api.discover(p.id))
       setStep('discover')
       await reloadProjects()
       selectProject(p.id)
     } catch (e) {
+      // The project exists before its files arrive. Do not leave an empty one behind when the upload fails.
+      if (pending) await api.deleteProject(pending.id).catch(() => undefined)
       setErr(e instanceof ApiError ? e.message : 'Could not create project')
     } finally { setBusy(false) }
   }
@@ -91,7 +96,7 @@ export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: ()
       {err && <div className="mb-3"><ErrorNote message={err} /></div>}
       {step === 'form' ? (
         <div className="space-y-4">
-          <Field label="Project name" htmlFor="np-name"><input id="np-name" autoFocus className={inputCls} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="orders-api" /></Field>
+          <Field label="Project name" htmlFor="np-name"><input id="np-name" className={inputCls} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="orders-api" /></Field>
           <div className="space-y-1.5">
             <p className="text-[12px] font-medium">Source</p>
             <Segmented label="Source" value={source} onChange={setSource} options={[{ id: 'local', label: <><FolderOpen size={13} />Local folder</> }, { id: 'upload', label: <><Upload size={13} />Upload folder</> }]} />
@@ -105,8 +110,8 @@ export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: ()
               <p className="text-[12px] font-medium">Folder</p>
               <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed border-line-strong px-4 py-6 text-center hover:bg-surface-2">
                 <Upload size={16} className="text-fg-3" />
-                <span>{files.length ? `${files.length} configuration files selected` : 'Choose a project folder'}</span>
-                <span className="text-[12px] text-fg-3">Only supported config files are uploaded{skippedCount ? `. ${skippedCount} other files stay on your machine.` : '.'}</span>
+                <span>{files.length ? `${plural(files.length, 'configuration file')} selected` : 'Choose a project folder'}</span>
+                <span className="text-[12px] text-fg-3">Only supported config files are uploaded{skippedCount ? `. ${plural(skippedCount, 'other file')} ${skippedCount === 1 ? 'stays' : 'stay'} on your machine.` : '.'}</span>
                 <input ref={dirInput} type="file" multiple className="sr-only" onChange={(e) => pick(e.target.files)} />
               </label>
               {files.length > 0 && <ul className="max-h-28 overflow-auto rounded-md border border-line p-2 mono text-[11px] text-fg-2">{files.map((f) => <li key={f.rel}>{f.rel}</li>)}</ul>}
@@ -127,7 +132,7 @@ export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: ()
         <div className="space-y-3">
           <p className="text-fg-2">Keyweft found these files. Nothing has been parsed yet. Review, then run the scan.</p>
           {disc && disc.files.length === 0 && <ErrorNote message="No supported configuration files were found in this location." />}
-          <div className="max-h-72 overflow-auto rounded-md border border-line">
+          <div tabIndex={0} role="region" aria-label="Discovered files" className="max-h-72 overflow-auto rounded-md border border-line">
             <table className="table">
               <tbody>
                 {disc?.files.map((f) => (
@@ -202,7 +207,7 @@ export function Projects() {
                 return (
                   <tr key={p.id} className={cx('row-link', p.id === projectId && 'bg-surface-2/50')} onClick={() => { selectProject(p.id); nav('/app') }}>
                     <td className="py-2">
-                      <div className="flex items-center gap-2"><span className="font-medium whitespace-nowrap">{p.name}</span>{p.is_demo && <Badge tone="warn">Demo</Badge>}{p.id === projectId && <Badge tone="accent">Current</Badge>}</div>
+                      <div className="flex items-center gap-2"><button className="font-medium whitespace-nowrap hover:underline underline-offset-2">{p.name}</button>{p.is_demo && <Badge tone="warn">Demo</Badge>}{p.id === projectId && <Badge tone="accent">Current</Badge>}</div>
                       <div className="text-[12px] text-fg-3">{p.source_type === 'local' ? 'Local folder' : p.source_type === 'upload' ? 'Uploaded files' : 'Sample repository'}</div>
                     </td>
                     <td className="hidden xl:table-cell mono text-[12px] text-fg-2 max-w-[320px] truncate" title={p.display_path}>{p.display_path}</td>

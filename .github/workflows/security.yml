@@ -2,7 +2,7 @@ name: Checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, full-app]
   pull_request:
   schedule:
     - cron: "17 6 * * 1"   # weekly, to catch newly published advisories
@@ -27,7 +27,13 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[test]" pip-audit bandit
       - name: Tests (includes the security suite)
-        run: python -m pytest -q
+        # Nothing may be skipped here: the symlink tests cannot run on most Windows machines.
+        shell: bash
+        run: |
+          python -m pytest -q -rs --cov --cov-report=term --cov-fail-under=85 | tee "$RUNNER_TEMP/tests.txt"
+          ! grep -E "[0-9]+ skipped" "$RUNNER_TEMP/tests.txt"
+      - name: Test cases, requirements and defects match the code
+        run: python ../qa/check_traceability.py --check
       - name: Dependency audit
         # Audit exactly what is installed, minus Keyweft itself: it is not on PyPI,
         # and --strict treats a skipped package as a failure.
@@ -87,9 +93,11 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - name: Install Chromium for Playwright
-        run: npx playwright install --with-deps chromium
-      - name: Run end-to-end tests
+      - name: Install the browsers
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Run end-to-end and accessibility tests
+        env:
+          KEYWEFT_ALL_BROWSERS: "1"
         run: npm run test:e2e
       - name: Keep the report when something fails
         if: failure()

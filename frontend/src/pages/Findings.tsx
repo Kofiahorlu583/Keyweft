@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../components/AppShell'
 import { Badge, Button, Empty, ErrorNote, Loading, Menu, MenuItem, Segmented, SevBadge, SEV_LABEL, SevDot, StatusBadge, sevVar } from '../components/ui'
 import { api, CATEGORIES, categoryLabel, SEVERITIES, type Severity } from '../lib/api'
-import { ago, cx } from '../lib/format'
+import { ago, cx, plural } from '../lib/format'
 import { useApp, useData } from '../lib/state'
 import { NoProject } from './Overview'
 
@@ -17,8 +17,9 @@ export function Findings() {
   const { project } = useApp()
   const nav = useNavigate()
   const [params, setParams] = useSearchParams()
-  const status = params.get('status') ?? 'open'
-  const severity = (params.get('severity') ?? '').split(',').filter(Boolean) as Severity[]
+  const wanted = params.get('status') ?? 'open'
+  const status = ['open', 'resolved', 'ignored', 'all'].includes(wanted) ? wanted : 'open'
+  const severity = (params.get('severity') ?? '').split(',').filter((s) => SEVERITIES.includes(s as Severity)) as Severity[]
   const category = (params.get('category') ?? '').split(',').filter(Boolean)
   const q = params.get('q') ?? ''
   const file = params.get('file') ?? ''
@@ -46,7 +47,7 @@ export function Findings() {
     return o
   }, [status, severity.join(), category.join(), q, file, sort, dir]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { data, error, loading, reload } = useData(() => project ? api.findings(project.id, query) : Promise.resolve([]), [project?.id, JSON.stringify(query)])
+  const { data, error, loading, reload } = useData(() => project ? api.findings(project.id, query) : null, [project?.id, JSON.stringify(query)])
   const counts = project?.finding_counts
   if (!project) return <NoProject />
 
@@ -149,7 +150,7 @@ export function Findings() {
             </table>
           )}
       </div>
-      {data && data.length > 0 && <div className="border-t border-line px-6 py-2 text-[12px] text-fg-3">{data.length} findings</div>}
+      {data && data.length > 0 && <div className="border-t border-line px-6 py-2 text-[12px] text-fg-3">{plural(data.length, 'finding')}</div>}
     </div>
   )
 }

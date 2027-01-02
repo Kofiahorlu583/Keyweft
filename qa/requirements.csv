@@ -1,0 +1,21 @@
+﻿ID,Name,Statement,Risk
+REQ-01,Landing page and onboarding,A newcomer understands the product and reaches a real finding with the demo workspace.,Medium
+REQ-02,Projects and sources,"Users add a local or uploaded folder, edit it and delete it.",High
+REQ-03,Discovery and limits,"Only supported configuration files are read, within fixed size and count limits.",High
+REQ-04,Parsing,"Env, Compose, Dockerfile, GitHub Actions and GitLab CI files are read correctly, with line numbers.",High
+REQ-05,Drift detection,"Missing, unused, duplicated, orphaned and renamed variables are reported, and consistent projects are not.",Critical
+REQ-06,Scans and health,"Scans run, can be cancelled, are kept in history and give a health score.",High
+REQ-07,Findings triage,"Findings can be searched, filtered, sorted, resolved, ignored and reopened.",High
+REQ-08,Configuration map,Files and variables are shown as a map and a matrix.,Medium
+REQ-09,Safe remediation,"A fix needs a preview and approval, keeps a backup, can be undone and triggers a rescan.",Critical
+REQ-10,Exclusions,Accepted findings can be suppressed without hiding everything.,High
+REQ-11,Export,"Findings export as JSON, CSV and Markdown, redacted.",Medium
+REQ-12,Command line and CI gate,"The CLI returns 0 (pass), 1 (policy failed) or 2 (usage error), and never passes by mistake.",Critical
+REQ-13,Secret protection,"Secret values never reach the screen, API, logs, exports or database.",Critical
+REQ-14,Filesystem safety,"Nothing outside the project is read or written, and nothing in it is executed.",Critical
+REQ-15,API protection,Other websites and malformed requests cannot use the local API.,Critical
+REQ-16,"Settings, audit and erase","Settings persist, actions are logged and all data can be erased.",Medium
+REQ-17,Accessibility,"Screens meet WCAG 2.2 A and AA rules that tools can check, and work from the keyboard.",High
+REQ-18,Compatibility,"The app works on phone-sized screens and in Chromium, Firefox and WebKit.",Medium
+REQ-19,Performance,Large projects scan and load within set time budgets.,Medium
+REQ-20,Error handling,"Failures are explained, leave no mess behind and can be recovered from.",High

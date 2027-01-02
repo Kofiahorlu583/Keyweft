@@ -1,3 +1,4 @@
+import { plural } from './format'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, ApiError, type Project, type Scan } from './api'
 
@@ -96,7 +97,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setVersion((v) => v + 1)
         if (s.status === 'completed' && s.summary) {
           const sm = s.summary
-          toast({ tone: 'ok', title: 'Scan complete', body: `${sm.files} files · ${sm.findings} findings${sm.new ? ` · ${sm.new} new` : ''}${sm.resolved ? ` · ${sm.resolved} resolved` : ''}` })
+          toast({ tone: 'ok', title: 'Scan complete', body: `${plural(sm.files, 'file')} · ${plural(sm.findings, 'finding')}${sm.new ? ` · ${sm.new} new` : ''}${sm.resolved ? ` · ${sm.resolved} resolved` : ''}` })
         } else if (s.status === 'cancelled') toast({ tone: 'info', title: 'Scan cancelled' })
         else if (s.status === 'failed') toast({ tone: 'error', title: 'Scan failed', body: s.error ?? undefined })
         window.setTimeout(() => setActiveScan((cur) => (cur?.id === s.id && cur.status !== 'running' ? null : cur)), 1600)
@@ -152,8 +153,8 @@ export function useApp(): AppState {
   return v
 }
 
-/** Fetch helper bound to the app's data version. */
-export function useData<T>(load: () => Promise<T>, deps: unknown[]): { data: T | null; error: string | null; loading: boolean; reload: () => void } {
+/** Fetch helper bound to the app's data version. Return null from `load` while there is nothing to ask for yet. */
+export function useData<T>(load: () => Promise<T> | null, deps: unknown[]): { data: T | null; error: string | null; loading: boolean; reload: () => void } {
   const { version } = useApp()
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -162,7 +163,9 @@ export function useData<T>(load: () => Promise<T>, deps: unknown[]): { data: T |
   useEffect(() => {
     let alive = true
     setLoading(true)
-    load().then((d) => { if (alive) { setData(d); setError(null) } })
+    const request = load()
+    if (!request) return
+    request.then((d) => { if (alive) { setData(d); setError(null) } })
       .catch((e) => { if (alive) setError(e instanceof Error ? e.message : 'Request failed') })
       .finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }

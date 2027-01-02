@@ -128,7 +128,7 @@ export function FindingDetail() {
   const { id = '' } = useParams()
   const { project, startScan, activeScan, toast, bump, watchScan } = useApp()
   const nav = useNavigate()
-  const { data: f, error, loading, reload } = useData(() => project ? api.finding(project.id, id) : Promise.resolve(null), [project?.id, id])
+  const { data: f, error, loading, reload } = useData(() => project ? api.finding(project.id, id) : null, [project?.id, id])
   const [fixOpen, setFixOpen] = useState(false)
   const [ignoreOpen, setIgnoreOpen] = useState(false)
   const [mobilePane, setMobilePane] = useState(0)

@@ -19,7 +19,7 @@ function Snippet({ code, label }: { code: string; label: string }) {
   const [copied, setCopied] = useState(false)
   return (
     <div className="relative">
-      <pre className="code overflow-auto rounded-md border border-line bg-surface-2 p-3 text-fg-2" aria-label={label}>{code}</pre>
+      <pre className="code overflow-auto rounded-md border border-line bg-surface-2 p-3 text-fg-2" tabIndex={0} role="region" aria-label={label}>{code}</pre>
       <Button size="sm" variant="ghost" className="absolute right-2 top-2" aria-label={`Copy ${label}`}
         icon={copied ? <Check size={12} /> : <Copy size={12} />}
         onClick={async () => { try { await navigator.clipboard.writeText(code); setCopied(true); window.setTimeout(() => setCopied(false), 1500) } catch { /* clipboard blocked */ } }}>

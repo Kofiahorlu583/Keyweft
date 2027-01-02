@@ -160,9 +160,11 @@ cd backend && python -m pytest
 cd frontend && npm run build   # type-check and production build
 ```
 
-The backend suite covers parsers, rules, redaction, the API's security guard, path
-safety, remediation and the CLI. Three symlink tests are skipped on systems that do
+The backend suite covers parsers, rules, redaction, the API's contract and security guard,
+path safety, remediation, the CLI, generated (fuzz) input and time budgets. Three symlink tests are skipped on systems that do
 not allow creating symlinks (typically Windows without Developer Mode).
+
+The test plan, test cases, defect log and test report are in [`qa/`](qa/).
 
 ### End-to-end tests
 
@@ -188,6 +190,9 @@ The suite covers:
   being refused. An uploaded `.env.production` holds fake secrets, generated at run time,
   and the test checks that none of them appear in any page or any API response;
 - the API refusing state changes without the client header or from a foreign origin;
+- projects, settings, exclusions, exports and erasing all data;
+- what the app shows when the API is slow, failing or stopped;
+- accessibility: axe's WCAG 2.2 A and AA rules on 13 screens in both themes, and keyboard use;
 - phone-sized layouts not scrolling sideways.
 
 Tests run one at a time because they share a data directory. Failed runs keep a
@@ -204,7 +209,7 @@ trace in `frontend/test-results/`; open it with `npx playwright show-trace <file
 - Automatic fixes cover two cases only: adding a Compose `environment` entry and adding an
   empty template entry. Everything else is guidance.
 - The web app does not support `KEYWEFT_API_TOKEN` yet.
-- End-to-end tests run in Chromium-based browsers only. Firefox and Safari are not tested.
+- Firefox and WebKit (the engine in Safari) are tested on the read-only screens only. Safari itself is not tested.
 - On Windows, very deep project or data paths can exceed the 260-character path limit.
   Keep `KEYWEFT_DATA_DIR` short or enable long paths in Windows.
 - No independent security audit has been performed and Keyweft holds no certifications.

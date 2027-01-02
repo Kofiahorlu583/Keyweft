@@ -70,7 +70,7 @@ export function Scans() {
   const { project, startScan, activeScan } = useApp()
   const [params, setParams] = useSearchParams()
   const sel = params.get('scan')
-  const { data, error, loading, reload } = useData(() => project ? api.scans(project.id) : Promise.resolve([]), [project?.id])
+  const { data, error, loading, reload } = useData(() => project ? api.scans(project.id) : null, [project?.id])
   if (!project) return <NoProject />
   const running = activeScan?.status === 'running'
   return (
@@ -86,7 +86,7 @@ export function Scans() {
                 {data.map((s) => (
                   <tr key={s.id} className={'row-link' + (sel === s.id ? ' bg-surface-2' : '')} onClick={() => setParams({ scan: s.id }, { replace: true })}>
                     <td><StatusPill s={s.status} /></td>
-                    <td className="text-[12px] whitespace-nowrap">{stamp(s.started_at)} <span className="text-fg-3">· {ago(s.started_at)}</span></td>
+                    <td className="text-[12px] whitespace-nowrap"><button className="hover:underline underline-offset-2" aria-label={`Scan details, ${stamp(s.started_at)}`} aria-expanded={sel === s.id}>{stamp(s.started_at)}</button> <span className="text-fg-3">· {ago(s.started_at)}</span></td>
                     <td className="hidden md:table-cell text-fg-2">{s.trigger}</td>
                     <td className="text-right tabular-nums">{s.summary?.files ?? '—'}</td>
                     <td className="text-right tabular-nums">{s.summary?.findings ?? '—'}</td>

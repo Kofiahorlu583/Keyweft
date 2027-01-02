@@ -72,6 +72,9 @@ class LocalAPIGuard(BaseHTTPMiddleware):
                 if request.headers.get("x-keyweft-client") not in ("web", "cli", "test"):
                     return _deny(403, "missing_client_header", "Missing X-Keyweft-Client header.")
             cl = request.headers.get("content-length")
+            if cl is None and "transfer-encoding" in request.headers:
+                # Without a length the size ceiling below could not be enforced. Browsers always send one.
+                return _deny(411, "length_required", "Content-Length is required.")
             limit = MAX_UPLOAD_BODY if path.endswith("/upload") else MAX_BODY
             if cl and cl.isdigit() and int(cl) > limit:
                 return _deny(413, "too_large", "Request body too large.")

@@ -33,7 +33,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }], ['junit', { outputFile: 'test-results/junit.xml' }]] : 'list',
   use: {
     baseURL: `http://127.0.0.1:${WEB_PORT}`,
     trace: 'retain-on-failure',
@@ -45,6 +45,11 @@ export default defineConfig({
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } }, testIgnore: /mobile\.spec/ },
     { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /mobile\.spec/ },
+    // Other browser engines run the read-only journeys, in CI (KEYWEFT_ALL_BROWSERS=1).
+    ...(process.env.KEYWEFT_ALL_BROWSERS ? [
+      { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: /(01-landing|04-explore|06-findings)\.spec/ },
+      { name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: /(01-landing|04-explore|06-findings)\.spec/ },
+    ] : []),
   ],
   webServer: [
     {

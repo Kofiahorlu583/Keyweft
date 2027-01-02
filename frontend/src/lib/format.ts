@@ -1,3 +1,7 @@
+export function plural(n: number, one: string, many = one + 's'): string {
+  return `${n} ${n === 1 ? one : many}`
+}
+
 export function ago(ts: number | null | undefined): string {
   if (!ts) return '—'
   const s = Math.max(0, Date.now() / 1000 - ts)

@@ -31,10 +31,14 @@ function SecretRules() {
 
 function Exclusions() {
   const { project, toast } = useApp()
-  const { data, reload } = useData(() => project ? api.exclusions(project.id) : Promise.resolve([]), [project?.id])
+  const { data, reload } = useData(() => project ? api.exclusions(project.id) : null, [project?.id])
   const [form, setForm] = useState({ rule: '*', variable: '', file: '*', reason: '' })
   if (!project) return <p className="text-fg-3">Select a project first.</p>
   const add = async () => {
+    if (![form.rule, form.variable, form.file].some((g) => g.replaceAll('*', '').trim())) {
+      toast({ tone: 'error', title: 'Invalid exclusion', body: 'This would hide every finding. Name a rule, variable or file.' })
+      return
+    }
     try { await api.addExclusion(project.id, { ...form, variable: form.variable || '*' }); setForm({ rule: '*', variable: '', file: '*', reason: '' }); reload(); toast({ tone: 'ok', title: 'Exclusion added', body: 'Applies from the next scan.' }) }
     catch (e) { toast({ tone: 'error', title: 'Invalid exclusion', body: e instanceof Error ? e.message : undefined }) }
   }
@@ -100,7 +104,7 @@ function AuditLog() {
   const { data } = useData(() => api.audit(project?.id), [project?.id])
   if (!data) return <Loading />
   return (
-    <div className="max-h-[360px] overflow-auto rounded-md border border-line">
+    <div tabIndex={0} role="region" aria-label="Audit log" className="max-h-[360px] overflow-auto rounded-md border border-line">
       <table className="table">
         <thead><tr><th>When</th><th>Event</th><th>Detail</th></tr></thead>
         <tbody>

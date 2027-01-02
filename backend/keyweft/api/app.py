@@ -16,11 +16,12 @@ import time
 from collections import Counter
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import quote
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, BeforeValidator, Field, field_validator
 
 from .. import __version__
 from ..discovery import classify, discover
@@ -42,8 +43,16 @@ GLOB_RE = r"^[A-Za-z0-9_\-.*?/\[\]!]{1,200}$"
 
 
 # ---------------------------------------------------------------- schemas
+def _tidy_name(v: object) -> object:
+    """Collapse whitespace and line breaks, so a name is never blank or spread over lines."""
+    return " ".join(v.split()) if isinstance(v, str) else v
+
+
+ProjectName = Annotated[str, BeforeValidator(_tidy_name), Field(min_length=1, max_length=80)]
+
+
 class ProjectCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=80)
+    name: ProjectName
     source_type: Literal["local", "upload"]
     path: str | None = Field(default=None, max_length=1024)
     include_source: bool = False
@@ -51,7 +60,7 @@ class ProjectCreate(BaseModel):
 
 
 class ProjectPatch(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=80)
+    name: ProjectName | None = None
     include_source: bool | None = None
     exclude_globs: list[Annotated[str, Field(pattern=GLOB_RE)]] | None = Field(default=None, max_length=50)
 
@@ -158,6 +167,9 @@ def create_app(data_dir: Path | None = None, testing: bool = False) -> FastAPI:
         if body.source_type == "local":
             if not body.path:
                 raise HTTPException(422, "A folder path is required for local projects.")
+            if not os.path.isabs(os.path.expanduser(body.path)):
+                # A relative path would be resolved against wherever the server was started.
+                raise BoundaryError("Enter an absolute folder path.")
             root = validate_project_root(body.path)
             p = svc.store.create_project(body.name, "local", str(root), str(root), body.include_source, body.exclude_globs)
         else:
@@ -213,6 +225,7 @@ def create_app(data_dir: Path | None = None, testing: bool = False) -> FastAPI:
         root = svc.managed_root("upload", pid)
         staged: list[tuple[str, bytes]] = []
         rejected: list[dict] = []
+        taken: dict[str, str] = {}  # normalised path -> "file" or "dir"
         total = 0
         for f, raw_rel in zip(files, paths):
             try:
@@ -231,13 +244,21 @@ def create_app(data_dir: Path | None = None, testing: bool = False) -> FastAPI:
             if b"\x00" in data[:8192]:
                 rejected.append({"path": rel, "reason": "Binary file"})
                 continue
+            key = os.path.normcase(rel).replace("\\", "/")
+            parents = [key[:i] for i, ch in enumerate(key) if ch == "/"]
+            if key in taken or any(taken.get(d) == "file" for d in parents):
+                rejected.append({"path": rel, "reason": "Conflicts with another file in this upload"})
+                continue
             total += len(data)
             if total > DEFAULT_LIMITS.max_total_bytes:
                 raise HTTPException(413, "Upload exceeds the total size limit.")
+            taken[key] = "file"
+            taken.update((d, "dir") for d in parents)
             staged.append((rel, data))
         if not staged:
             # Keep the previous upload intact when nothing usable arrived.
-            raise HTTPException(422, f"None of the {len(rejected)} files are supported configuration files; the previous upload was kept.")
+            reasons = ", ".join(sorted({r["reason"].lower() for r in rejected})).capitalize()
+            raise HTTPException(422, f"No usable configuration files in this upload. {reasons}. The previous upload was kept.")
         # Replace previous upload atomically-enough: clear then write.
         for child in root.iterdir():
             if child.is_dir():
@@ -352,7 +373,9 @@ def create_app(data_dir: Path | None = None, testing: bool = False) -> FastAPI:
                       sort: str = Query("severity", pattern="^(severity|last_seen|first_seen|variable|category|title)$"),
                       dir: str = Query("asc", pattern="^(asc|desc)$"), file: str | None = Query(None, max_length=512)):
         project_or_404(pid)
-        sev = [s for s in (severity or "").split(",") if s in ("critical", "high", "medium", "low", "info")] or None
+        sev = [s for s in (severity or "").split(",") if s] or None
+        if sev and not set(sev) <= {"critical", "high", "medium", "low", "info"}:
+            raise HTTPException(422, "Unknown severity. Use critical, high, medium, low or info.")
         cat = [c for c in (category or "").split(",") if c] or None
         return svc.store.list_findings(pid, status=status, severity=sev, category=cat, q=q, sort=sort,
                                        direction=dir, file=file)
@@ -473,6 +496,8 @@ def create_app(data_dir: Path | None = None, testing: bool = False) -> FastAPI:
     @app.post("/api/projects/{pid}/exclusions", status_code=201)
     def add_exclusion(pid: str, body: ExclusionIn):
         project_or_404(pid)
+        if not any(g.strip("*") for g in (body.rule, body.variable, body.file)):
+            raise HTTPException(422, "This would hide every finding. Name a rule, variable or file.")
         return svc.store.add_exclusion(pid, body.rule, body.variable, body.file, body.reason)
 
     @app.delete("/api/projects/{pid}/exclusions/{eid}")
@@ -490,7 +515,10 @@ def create_app(data_dir: Path | None = None, testing: bool = False) -> FastAPI:
         rows = svc.store.list_findings(pid, status=status)
         svc.store.audit("findings.exported", f"{format}, {len(rows)} findings", pid)
         fname = f"keyweft-{p['name'].lower().replace(' ', '-')[:40]}.{format}"
-        headers = {"Content-Disposition": f'attachment; filename="{_safe_filename(fname)}"'}
+        # Header values are ASCII only: a plain fallback name, plus the real one percent-encoded (RFC 6266).
+        safe = _safe_filename(fname)
+        ascii_name = safe.encode("ascii", "ignore").decode()
+        headers = {"Content-Disposition": f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(safe)}"}
         if format == "json":
             body = json.dumps(scrub_obj({"project": p["name"], "exported_at": time.time(), "findings": rows}), indent=2)
             return PlainTextResponse(body, media_type="application/json", headers=headers)
@@ -578,7 +606,7 @@ def _safe_new_path(root: Path, rel: str) -> Path:
 
 def _csv_safe(v) -> str:
     s = "" if v is None else str(v)
-    return "'" + s if s[:1] in ("=", "+", "-", "@") else s  # CSV formula injection
+    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s  # CSV formula injection
 
 
 def _safe_filename(s: str) -> str:

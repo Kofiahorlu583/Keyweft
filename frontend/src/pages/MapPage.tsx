@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../components/AppShell'
 import { Badge, Button, Empty, ErrorNote, Loading, Segmented, SevDot, sevVar, Toggle } from '../components/ui'
 import { api, type Graph, type GraphEdge, type GraphNode, type Severity } from '../lib/api'
-import { cx, fileRoleLabel } from '../lib/format'
+import { cx, fileRoleLabel, plural } from '../lib/format'
 import { useApp, useData } from '../lib/state'
 import { NoProject } from './Overview'
 
@@ -195,7 +195,6 @@ function GraphView({ g, onOpenFinding }: { g: Graph; onOpenFinding: (id: string)
               const dim = sel && !linked.has(n.id) && sel.id !== n.id
               return (
                 <div key={n.id} data-node role="button" tabIndex={0} aria-pressed={selected === n.id}
-                  aria-label={`${n.label}: ${n.variables} variables, ${n.findings} findings`}
                   onClick={() => setSelected(n.id === selected ? null : n.id)} onKeyDown={(e) => onKeyNode(e, n.id)}
                   className={cx('map-node absolute flex cursor-pointer flex-col justify-center rounded-lg border bg-surface px-3', selected === n.id ? 'border-accent' : 'border-line-strong hover:border-fg-3')}
                   style={{ left: p.x, top: p.y, width: NW, height: NH, opacity: dim ? 0.35 : 1, boxShadow: selected === n.id ? '0 0 0 3px var(--accent-soft)' : undefined }}>
@@ -205,7 +204,7 @@ function GraphView({ g, onOpenFinding }: { g: Graph; onOpenFinding: (id: string)
                   </div>
                   <div className="mt-0.5 flex items-center gap-1.5 overflow-hidden whitespace-nowrap text-[11px] text-fg-3">
                     <span>{n.kind === 'source' ? 'Source scan' : fileRoleLabel(n.kind, n.role)}</span>·<span>{n.variables} vars</span>
-                    {n.findings > 0 && <>·<span style={{ color: sevVar(n.max_severity) }}>{n.findings} findings</span></>}
+                    {n.findings > 0 && <>·<span style={{ color: sevVar(n.max_severity) }}>{plural(n.findings, 'finding')}</span></>}
                   </div>
                   {(n.services.length > 0 || n.jobs.length > 0) && (
                     <div className="mt-0.5 truncate text-[10px] text-fg-3">{n.services.length ? `services: ${n.services.join(', ')}` : `jobs: ${n.jobs.join(', ')}`}</div>
@@ -278,7 +277,7 @@ function Matrix({ g, onPickVar }: { g: Graph; onPickVar: (v: string) => void }) 
         <label className="inline-flex items-center gap-2"><Toggle checked={onlyProblems} onChange={setOnlyProblems} label="Only variables with findings" />Only variables with findings</label>
         <span className="ml-auto flex items-center gap-3"><span><b className="text-fg font-medium">D</b> declares</span><span><b className="text-fg font-medium">R</b> references</span><span className="text-fg-3">· absent</span></span>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div tabIndex={0} role="region" aria-label="Variable matrix" className="min-h-0 flex-1 overflow-auto">
         <table className="table">
           <thead>
             <tr>
@@ -291,7 +290,7 @@ function Matrix({ g, onPickVar }: { g: Graph; onPickVar: (v: string) => void }) 
             {rows.map((v) => (
               <tr key={v.name} className="row-link sev-rule" style={{ ['--sev' as string]: sevVar(v.max_severity) }} onClick={() => onPickVar(v.name)}>
                 <td className="sticky left-0 bg-surface">
-                  <span className="mono text-[12px]">{v.name}</span>
+                  <button className="mono text-[12px] hover:underline">{v.name}</button>
                   {!v.documented && <Badge className="ml-2" tone="warn">undocumented</Badge>}
                   {v.secret_like && <Badge className="ml-1">secret-like</Badge>}
                 </td>
@@ -315,7 +314,7 @@ export function MapPage() {
   const nav = useNavigate()
   const [params, setParams] = useSearchParams()
   const mode = (params.get('view') ?? 'graph') as 'graph' | 'matrix'
-  const { data, error, loading, reload } = useData(() => project ? api.graph(project.id) : Promise.resolve(null), [project?.id])
+  const { data, error, loading, reload } = useData(() => project ? api.graph(project.id) : null, [project?.id])
   if (!project) return <NoProject />
   return (
     <div className="flex h-full flex-col">

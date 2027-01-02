@@ -33,15 +33,38 @@ SEV_COLORS = {"critical": "\033[31;1m", "high": "\033[31m", "medium": "\033[33m"
 RESET = "\033[0m"
 
 
+def _check_types(data: dict) -> None:
+    """Reject wrong types. Guessing here could switch checks off without anyone noticing."""
+    for key in ("strict", "include_source"):
+        if not isinstance(data.get(key, False), bool):
+            raise ValueError(f"{key} must be true or false, without quotes.")
+    paths = data.get("exclude_paths")
+    if paths is not None and not (isinstance(paths, list) and all(isinstance(p, str) for p in paths)):
+        raise ValueError("exclude_paths must be a list of glob patterns.")
+    ignore = data.get("ignore")
+    if ignore is not None and not isinstance(ignore, list):
+        raise ValueError("ignore must be a list.")
+    for item in ignore or []:
+        if not isinstance(item, dict) or not set(item) <= {"rule", "variable", "file", "reason"}:
+            raise ValueError("Each ignore entry may contain rule, variable, file and reason.")
+        if not all(isinstance(v, str) for v in item.values()):
+            raise ValueError("Values in an ignore entry must be text.")
+
+
 def load_config(root: Path, explicit: str | None) -> dict:
     path = Path(explicit) if explicit else root / ".keyweft.yml"
     if not path.exists():
         if explicit:
             raise ValueError(f"Config file not found: {explicit}")
         return {}
+    if not path.is_file():
+        raise ValueError("Config path is not a file.")
     if path.stat().st_size > 64 * 1024:
         raise ValueError("Config file too large.")
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except RecursionError:
+        raise ValueError("Config is nested too deeply.") from None
     if not isinstance(data, dict):
         raise ValueError("Config must be a mapping.")
     allowed = {"fail_on", "strict", "include_source", "exclude_paths", "ignore"}
@@ -50,9 +73,7 @@ def load_config(root: Path, explicit: str | None) -> dict:
         raise ValueError(f"Unknown config keys: {', '.join(sorted(unknown))}")
     if "fail_on" in data and data["fail_on"] not in [s.value for s in Severity] + ["none"]:
         raise ValueError("fail_on must be one of critical, high, medium, low, info, none.")
-    for item in data.get("ignore", []) or []:
-        if not isinstance(item, dict) or not set(item) <= {"rule", "variable", "file", "reason"}:
-            raise ValueError("Each ignore entry may contain rule, variable, file and reason.")
+    _check_types(data)
     return data
 
 
@@ -87,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         root = validate_project_root(args.path)
         cfg = load_config(root, args.config)
-    except (BoundaryError, ValueError, yaml.YAMLError) as e:
+    except (BoundaryError, ValueError, OSError, yaml.YAMLError) as e:
         print(f"keyweft: {scrub_text(str(e))}", file=sys.stderr)
         return 2
 
@@ -115,11 +136,11 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(scrub_obj(doc), indent=2, ensure_ascii=False))
     else:
         color = sys.stdout.isatty() and not args.no_color and os.environ.get("NO_COLOR") is None
-        _print_text(out, root, color, fail_on, failed, failing, parse_errors)
+        _print_text(out, root, color, fail_on, strict, failed, failing, parse_errors)
     return 1 if failed else 0
 
 
-def _print_text(out, root, color, fail_on, failed, failing, parse_errors) -> None:
+def _print_text(out, root, color, fail_on, strict, failed, failing, parse_errors) -> None:
     c = (lambda code, s: f"{code}{s}{RESET}") if color else (lambda code, s: s)
     s = out.summary
     print(f"keyweft {__version__} · {root.name} · {s['files']} files · {s['variables']} variables")
@@ -137,11 +158,12 @@ def _print_text(out, root, color, fail_on, failed, failing, parse_errors) -> Non
     for i in parse_errors:
         print(f"  {c(SEV_COLORS['high'], 'PARSE   ')} {i.file}:{i.line} {i.message}")
     print()
-    if fail_on == "none":
+    if fail_on == "none" and not strict:
         print("policy: none configured (use --fail-on or --strict to gate CI)")
     else:
         verdict = c(SEV_COLORS["high"], "FAILED") if failed else c("\033[32m", "passed")
-        print(f"policy: fail on >= {fail_on}: {verdict} ({len(failing)} findings at or above threshold)")
+        print(f"policy: fail on >= {fail_on}: {verdict} ({len(failing)} findings at or above threshold"
+              + (f", {len(parse_errors)} files could not be parsed" if strict and parse_errors else "") + ")")
 
 
 if __name__ == "__main__":

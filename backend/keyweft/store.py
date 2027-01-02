@@ -237,17 +237,17 @@ class Store:
         if category:
             sql += f" AND category IN ({','.join('?' * len(category))})"
             args.extend(category)
-        if q:
-            esc = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-            like = f"%{esc}%"
-            sql += " AND (variable LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\' OR data LIKE ? ESCAPE '\\')"
-            args.extend([like, like, like])
         order = FINDING_SORTS.get(sort, FINDING_SORTS["severity"])
         dir_sql = "DESC" if direction == "desc" else "ASC"
         sql += f" ORDER BY {order} {dir_sql}, variable ASC"
         rows = [_finding(r) for r in self.q(sql, tuple(args))]
         if file:
             rows = [r for r in rows if file in r["affected_files"]]
+        if q:
+            # Matched here rather than with LIKE on the stored JSON, where field names match too.
+            needle = q.lower()
+            rows = [r for r in rows if needle in "\n".join(
+                [r["variable"], r["title"], r["rule"], r["category"], *(r["affected_files"] or [])]).lower()]
         return rows
 
     def get_finding(self, pid: str, fid: str) -> dict | None:

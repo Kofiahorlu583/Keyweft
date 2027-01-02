@@ -107,13 +107,18 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () 
 // ------------------------------------------------------------------ Dialog
 export function Dialog({ open, onClose, title, children, footer, width = 520 }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; width?: number }) {
   const ref = useRef<HTMLDivElement>(null)
+  // Kept in a ref: callers pass a new onClose on every render, and re-running the
+  // effect below on each keystroke moved the focus while the user was typing.
+  const close = useRef(onClose)
+  useEffect(() => { close.current = onClose })
   useEffect(() => {
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') close.current()
       if (e.key === 'Tab' && ref.current) {
-        const f = ref.current.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
+        const f = Array.from(ref.current.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]'))
+          .filter((e) => e.tabIndex >= 0 && !e.matches(':disabled'))
         if (!f.length) return
         const first = f[0], last = f[f.length - 1]
         if (e.shiftKey && document.activeElement === first) { last.focus(); e.preventDefault() }
@@ -121,9 +126,9 @@ export function Dialog({ open, onClose, title, children, footer, width = 520 }: 
       }
     }
     document.addEventListener('keydown', onKey)
-    window.setTimeout(() => ref.current?.querySelector<HTMLElement>('[autofocus], input, textarea, button')?.focus(), 10)
+    window.setTimeout(() => (ref.current?.querySelector<HTMLElement>('input, textarea') ?? ref.current?.querySelector<HTMLElement>('button'))?.focus(), 10)
     return () => { document.removeEventListener('keydown', onKey); prev?.focus() }
-  }, [open, onClose])
+  }, [open])
   if (!open) return null
   return (
     <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
@@ -147,7 +152,7 @@ export function Menu({ trigger, children, align = 'left', label, className }: { 
     if (!open) return
     const onDoc = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape') { setOpen(false); ref.current?.querySelector<HTMLElement>('button')?.focus() }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         const items = Array.from(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
         const i = items.indexOf(document.activeElement as HTMLElement)
@@ -185,9 +190,16 @@ export function MenuItem({ children, onSelect, active, icon, hint }: { children:
 // ------------------------------------------------------------------ Segmented / inputs
 export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; label: ReactNode; count?: number }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex h-8 items-center rounded-md border border-line bg-surface p-0.5">
+    <div role="radiogroup" aria-label={label} onKeyDown={(e) => {
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
+      if (!step) return
+      e.preventDefault()
+      const i = (options.findIndex((o) => o.id === value) + step + options.length) % options.length
+      onChange(options[i].id)
+      e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[i]?.focus()
+    }} className="inline-flex h-8 items-center rounded-md border border-line bg-surface p-0.5">
       {options.map((o) => (
-        <button key={o.id} role="radio" aria-checked={value === o.id} onClick={() => onChange(o.id)}
+        <button key={o.id} role="radio" aria-checked={value === o.id} tabIndex={value === o.id ? 0 : -1} onClick={() => onChange(o.id)}
           className={cx('h-full px-2.5 rounded text-[12px] inline-flex items-center gap-1.5 transition-colors', value === o.id ? 'bg-surface-3 text-fg' : 'text-fg-2 hover:text-fg')}>
           {o.label}
           {o.count != null && <span className="text-fg-3 tabular-nums">{o.count}</span>}

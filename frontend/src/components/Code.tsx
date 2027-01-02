@@ -58,7 +58,7 @@ export function CodeView({ lines, kind, highlightLines = [], scrollTo, className
     if (row) ref.current.scrollTop = Math.max(0, row.offsetTop - ref.current.clientHeight / 3)
   }, [scrollTo, lines])
   return (
-    <div ref={ref} className={cx('overflow-auto', className)}>
+    <div ref={ref} tabIndex={0} role="region" aria-label="File contents" className={cx('overflow-auto', className)}>
       <table className="code w-full border-collapse">
         <tbody>
           {lines.map((l, i) => (
@@ -75,7 +75,7 @@ export function CodeView({ lines, kind, highlightLines = [], scrollTo, className
 
 export function DiffView({ diff, kind }: { diff: DiffLine[]; kind: string }) {
   return (
-    <div className="overflow-auto rounded-md border border-line bg-surface-2">
+    <div tabIndex={0} role="region" aria-label="Proposed change" className="overflow-auto rounded-md border border-line bg-surface-2">
       <table className="code w-full border-collapse">
         <tbody>
           {diff.map((d, i) => d.op === '…' ? (

@@ -4,7 +4,7 @@ import { PageHeader } from '../components/AppShell'
 import { HealthLine, SeverityBars } from '../components/Charts'
 import { Badge, Button, Empty, ErrorNote, Loading, Panel, SevBadge, sevVar } from '../components/ui'
 import { api } from '../lib/api'
-import { ACTION_LABELS, ago, duration, fileRoleLabel } from '../lib/format'
+import { ACTION_LABELS, ago, duration, fileRoleLabel, plural } from '../lib/format'
 import { useApp, useData } from '../lib/state'
 
 export function NoProject() {
@@ -34,7 +34,7 @@ export const HEALTH_HELP = 'Health = 100 − min(100, 15×critical + 6×high + 2
 export function Overview() {
   const { project, projects, startScan, activeScan } = useApp()
   const nav = useNavigate()
-  const { data, error, loading, reload } = useData(() => project ? api.overview(project.id) : Promise.resolve(null), [project?.id])
+  const { data, error, loading, reload } = useData(() => project ? api.overview(project.id) : null, [project?.id])
   if (!projects) return <Loading />
   if (!project) return <NoProject />
   if (error) return <div className="p-6"><ErrorNote message={error} onRetry={reload} /></div>
@@ -104,7 +104,7 @@ export function Overview() {
                         const open = data.most_affected.find((m) => m.path === f.path)?.open ?? 0
                         return (
                           <tr key={f.path} className="row-link" onClick={() => nav(`/app/findings?file=${encodeURIComponent(f.path)}`)}>
-                            <td className="mono text-[12px]">{f.path}</td>
+                            <td className="mono text-[12px]"><Link to={`/app/findings?file=${encodeURIComponent(f.path)}`} onClick={(e) => e.stopPropagation()} className="hover:underline underline-offset-2">{f.path}</Link></td>
                             <td className="text-fg-2">{fileRoleLabel(f.kind, f.role)}</td>
                             <td className="text-right tabular-nums">{f.variables}</td>
                             <td className="text-right tabular-nums">{open || <span className="text-fg-3">0</span>}</td>
@@ -134,7 +134,7 @@ export function Overview() {
                 {data.recent_scans.map((sc) => (
                   <Link key={sc.id} to={`/app/scans?scan=${sc.id}`} className="flex items-center gap-3 px-4 h-8 hover:bg-surface-2">
                     <span className="size-1.5 rounded-full" style={{ background: sc.status === 'completed' ? 'var(--accent)' : sc.status === 'failed' ? 'var(--critical)' : 'var(--text-3)' }} />
-                    <span className="flex-1 truncate text-[12px]">{sc.status === 'completed' ? `${sc.summary?.findings ?? 0} findings` : sc.status}<span className="text-fg-3"> · {sc.trigger}</span></span>
+                    <span className="flex-1 truncate text-[12px]">{sc.status === 'completed' ? plural(sc.summary?.findings ?? 0, 'finding') : sc.status}<span className="text-fg-3"> · {sc.trigger}</span></span>
                     <span className="text-[11px] text-fg-3">{ago(sc.started_at)}</span>
                   </Link>
                 ))}

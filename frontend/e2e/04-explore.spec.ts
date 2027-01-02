@@ -34,7 +34,7 @@ test('the configuration map selects files and switches to the matrix', async ({ 
   await expect(nodes.first()).toBeVisible()
   expect(await nodes.count()).toBeGreaterThanOrEqual(4)
 
-  const compose = page.getByRole('button', { name: /^docker-compose\.yml:/ })
+  const compose = page.getByRole('button', { name: /^docker-compose\.yml/ })
   await compose.click()
   await expect(compose).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('complementary', { name: 'Selection details' })).toContainText('docker-compose.yml')

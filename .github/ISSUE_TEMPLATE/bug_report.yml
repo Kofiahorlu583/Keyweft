@@ -1,0 +1,33 @@
+name: Bug report
+description: Something in Keyweft does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please remove real secret values, and do not report security problems here. See SECURITY.md for those.
+  - type: textarea
+    id: steps
+    attributes: { label: Steps to reproduce, placeholder: "1. Open...\n2. Click..." }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What you expected }
+    validations: { required: true }
+  - type: textarea
+    id: actual
+    attributes: { label: What happened, description: Include the exact message. Screenshots help. }
+    validations: { required: true }
+  - type: dropdown
+    id: severity
+    attributes:
+      label: How bad is it?
+      options:
+        - Critical - wrong all clear, leaked secret or damaged file
+        - High - a main task fails and there is no way round it
+        - Medium - a task is harder, or fails sometimes
+        - Low - wording or appearance
+    validations: { required: true }
+  - type: input
+    id: environment
+    attributes: { label: Environment, placeholder: "Keyweft 0.1.0, Windows 11, Python 3.14, Edge" }
+    validations: { required: true }
