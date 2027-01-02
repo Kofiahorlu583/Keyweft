@@ -155,6 +155,7 @@ def main() -> None:
     table(19, "Defects by severity", ["Critical", "High", "Medium", "Low"], lambda a: f"=COUNTIF(Defects!$C$2:$C${len(bugs) + 1},{a})")
     put("A25", "Defects not fixed", BOLD)
     put("B25", f"=B24-COUNTIF(Defects!$F$2:$F${len(bugs) + 1},\"Fixed\")", BOLD)
+    top.page_setup.fitToHeight, top.sheet_properties.pageSetUpPr.fitToPage = 0, True
     top.column_dimensions["A"].width, top.column_dimensions["B"].width = 30, 12
     top.column_dimensions["C"].width = top.column_dimensions["D"].width = 24
     wb.save(QA / "Keyweft-QA-workbook.xlsx")

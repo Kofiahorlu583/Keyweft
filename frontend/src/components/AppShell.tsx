@@ -66,7 +66,7 @@ function ProjectSwitcher() {
   const nav = useNavigate()
   return (
     <Menu label="Projects" className="min-w-0" trigger={({ toggle, open }) => (
-      <button onClick={toggle} aria-expanded={open} aria-haspopup="menu" className="flex h-8 max-w-[260px] min-w-0 items-center gap-2 rounded-md px-2 hover:bg-surface-2 text-left">
+      <button onClick={toggle} aria-expanded={open} aria-haspopup="menu" className="flex h-8 max-w-[min(260px,100%)] min-w-0 items-center gap-2 rounded-md px-2 hover:bg-surface-2 text-left">
         <span className="grid size-5 shrink-0 place-items-center rounded bg-surface-3 text-[10px] font-semibold text-fg-2">{project?.name.slice(0, 1).toUpperCase() ?? '–'}</span>
         <span className="truncate font-medium">{project?.name ?? 'No project'}</span>
         {project?.is_demo && <span className="hidden sm:inline text-[10px] uppercase tracking-wider text-medium border border-line rounded px-1">Demo</span>}

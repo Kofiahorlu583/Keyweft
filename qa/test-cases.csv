@@ -205,9 +205,8 @@ TC-A11Y-03,Menus and option groups use the arrow keys,REQ-17,Accessibility,Keybo
 2. Use the arrow keys on the status options",Focus and choice move as expected,Automated,frontend/e2e/09-accessibility.spec.ts::menus and option groups work from the keyboard
 TC-A11Y-04,Every page has its own title,REQ-17,Accessibility,Checklist,P3,Demo workspace scanned,1. Open each page and read the tab title,All titles differ,Automated,frontend/e2e/09-accessibility.spec.ts::each page has its own title
 TC-A11Y-05,Screen reader walk-through,REQ-17,Accessibility,Exploratory,P2,NVDA or VoiceOver,1. Complete onboarding and one fix using only the screen reader,Every control and result is announced,Manual,
-TC-A11Y-06,200% zoom and 320 px width,REQ-17,Accessibility,Checklist,P2,Demo workspace scanned,"1. Zoom the browser to 200%
-2. Resize to 320 px
-3. Visit each screen",Nothing is cut off or overlaps,Manual,
+TC-A11Y-06,200% zoom and 320 px width,REQ-17,Accessibility,Boundary values,P2,Demo workspace scanned,1. Open all 13 screens at 720 px (200% zoom) and 320 px,"No sideways scrolling, and the header controls do not overlap",Automated,"frontend/e2e/09-accessibility.spec.ts::no screen scrolls sideways at ${width} px
+frontend/e2e/09-accessibility.spec.ts::the project name does not cover the Scan button at 320 px"
 TC-CMP-01,Phone-sized screens,REQ-18,Compatibility,Checklist,P2,Demo workspace scanned,1. Open the landing page and app at Pixel 7 size,No sideways scrolling; the menu works,Automated,"frontend/e2e/mobile.spec.ts::landing page fits a phone screen
 frontend/e2e/mobile.spec.ts::app pages fit a phone screen and the drawer navigates"
 TC-CMP-02,Every page opens without console errors,REQ-18,Compatibility,Checklist,P1,Demo workspace scanned,"1. Visit each sidebar page in Chromium, Firefox and WebKit",Pages render with no errors,Automated,frontend/e2e/04-explore.spec.ts::every page in the sidebar renders without errors

@@ -7,9 +7,9 @@ All are fixed. Each has a regression test, and `qa/check_traceability.py` checks
 |---|---|
 | Critical | 1 |
 | High | 5 |
-| Medium | 9 |
+| Medium | 10 |
 | Low | 9 |
-| Total | 24 |
+| Total | 25 |
 
 Severity is the harm to the user. Priority is how soon to fix it. Both are defined in [TEST_PLAN.md](TEST_PLAN.md#defects).
 
@@ -252,3 +252,13 @@ Severity is the harm to the user. Priority is how soon to fix it. Both are defin
 - **Actual:** "Invalid request." with no option selected.
 - **Fix:** Ignore values that do not exist.
 - **Regression test:** `frontend/e2e/06-findings.spec.ts::unknown filter values in the URL fall back to the defaults`
+
+### DEF-025 The project name covers the Scan button on very narrow screens
+
+**Severity** Medium · **Priority** P2 · **Area** Header · **Status** Fixed
+
+- **Steps:** Open the app at 320 px wide.
+- **Expected:** Both can be read and pressed.
+- **Actual:** The name ran over the button, hiding its label.
+- **Fix:** Let the name shrink and shorten.
+- **Regression test:** `frontend/e2e/09-accessibility.spec.ts::the project name does not cover the Scan button at 320 px`
